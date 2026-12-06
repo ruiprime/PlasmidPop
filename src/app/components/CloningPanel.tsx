@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { analytics } from '../analytics';
 import { useEffect, useState } from 'react';
 
@@ -6,8 +7,6 @@ import {
   type FragmentEnd,
   type PartialFragment,
   type SeqDocument,
-  describeEnd,
-  describeHost,
   documentFromFragment,
   fragmentWithLineage,
 } from '@/core';
@@ -20,6 +19,7 @@ import { SIDEBAR_REACTIONS } from '../state/cloningReaction';
 import { editorStore, hasSidebarTab } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
 import { fragmentId, namedEnzymes, shelve, useDigestPieces } from './digestPieces';
+import { hostLabel } from './enzymeRows';
 import { MutagenesisPanel } from './MutagenesisPanel';
 import { PcrPanel } from './PcrPanel';
 import { ShelfSummary } from './ShelfSummary';
@@ -34,16 +34,18 @@ function describeRange(f: DigestFragment, seqLength: number): string {
   return `${from.toLocaleString()}–${to.toLocaleString()}`;
 }
 
-function endLabel(end: FragmentEnd): string {
-  if (end.enzyme === null) return 'end';
-  return end.enzyme;
-}
-
 function EndTag({ end, side }: { readonly end: FragmentEnd; readonly side: 'left' | 'right' }) {
-  const shape = end.kind === 'blunt' ? 'blunt' : end.kind === "5'" ? '5′' : '3′';
+  const { t } = useTranslation('digest');
+  const shape = end.kind === 'blunt' ? t('blunt') : end.kind === "5'" ? '5′' : '3′';
+  const description = [shape, end.overhang.toUpperCase()].filter(Boolean).join(' ');
   return (
-    <span className={`end end--${side}`} data-tip={describeEnd(end)}>
-      <span className="end__enzyme">{endLabel(end)}</span>
+    <span
+      className={`end end--${side}`}
+      data-tip={
+        end.enzyme === null ? t('endShape', { shape: description }) : `${end.enzyme} ${description}`
+      }
+    >
+      <span className="end__enzyme">{end.enzyme ?? t('end')}</span>
       <span className="end__shape">{shape}</span>
       {end.overhang !== '' && <span className="end__overhang">{end.overhang.toUpperCase()}</span>}
     </span>
@@ -74,6 +76,7 @@ function FragmentRow({
   /** Called with this row's id while the pointer is on it, null when it leaves. */
   readonly onHover: (hovered: boolean) => void;
 }) {
+  const { t } = useTranslation('digest');
   const { uncut } = fragment;
   const names = [...new Set(fragment.features.map((f) => (f.name === '' ? f.type : f.name)))];
   // The row is two lines, the length and its buttons over the ends; where the
@@ -113,43 +116,33 @@ function FragmentRow({
         <button
           type="button"
           className="fragment__length"
-          data-tip={`${detail}. Click to select this fragment in the views`}
+          data-tip={`${detail}. ${t('selectFragment')}`}
           onClick={onSelect}
         >
           {fragment.sequence.length.toLocaleString()} bp
         </button>
-        {uncut > 0 && (
-          <span className="fragment__uncut">
-            {uncut} {uncut === 1 ? 'site' : 'sites'} uncut
-          </span>
-        )}
+        {uncut > 0 && <span className="fragment__uncut">{t('uncutCount', { count: uncut })}</span>}
         <button
           type="button"
           className={`button button--quiet button--small fragment__add${added ? ' fragment__add--done' : ''}`}
-          data-tip={
-            onShelf > 0
-              ? 'Put another copy of this fragment on the shelf'
-              : 'Put this fragment on the shelf, for the reactions on the Bench'
-          }
+          data-tip={onShelf > 0 ? t('addCopy') : t('addTip')}
           onClick={() => {
             shelve(fragment, source);
             setAdded(true);
           }}
         >
-          {added ? 'Added ✓' : onShelf > 0 ? 'Add again' : 'Add'}
+          {added ? t('added') : onShelf > 0 ? t('again') : t('add')}
         </button>
         <span className="visually-hidden" aria-live="polite">
-          {added
-            ? `${fragment.sequence.length.toLocaleString()} bp fragment added to the shelf`
-            : ''}
+          {added ? t('addedLive', { length: fragment.sequence.length.toLocaleString() }) : ''}
         </span>
         <button
           type="button"
           className="button button--quiet button--small"
-          data-tip="Open this fragment as a document of its own, sticky ends and all"
+          data-tip={t('openFragment')}
           onClick={onOpen}
         >
-          Open
+          {t('open')}
         </button>
       </div>
       <div className="fragment__ends">
@@ -157,8 +150,9 @@ function FragmentRow({
         <span className="fragment__bar" aria-hidden="true" />
         <EndTag end={fragment.right} side="right" />
         {onShelf > 0 && (
-          <span className="fragment__shelved" data-tip="Copies of this fragment on the shelf">
-            On shelf{onShelf > 1 ? ` ×${String(onShelf)}` : ''}
+          <span className="fragment__shelved" data-tip={t('shelfCopies')}>
+            {t('onShelf')}
+            {onShelf > 1 ? ` ×${String(onShelf)}` : ''}
           </span>
         )}
       </div>
@@ -167,6 +161,7 @@ function FragmentRow({
 }
 
 export function CloningPanel({ doc }: Props) {
+  const { t } = useTranslation('digest');
   const { showCutSites, sidebarReaction, documentId, shelf } = useEditorState();
   // The partial digest is on the Enzyme workspace's Digest page; this is the complete one.
   const { ready, listed, total, blocked, enzymesUsed, setHovered } = useDigestPieces(doc, {
@@ -180,7 +175,7 @@ export function CloningPanel({ doc }: Props) {
             share the views' one preview channel, so the tab asks which one
             rather than stacking them. The reactions that join what they make
             are on the Bench (item 49). */}
-        <div className="segmented" role="group" aria-label="Reaction">
+        <div className="segmented" role="group" aria-label={t('reaction')}>
           {SIDEBAR_REACTIONS.map((r) => (
             <button
               key={r.value}
@@ -189,12 +184,12 @@ export function CloningPanel({ doc }: Props) {
                 sidebarReaction === r.value ? ' segmented__button--active' : ''
               }`}
               aria-pressed={sidebarReaction === r.value}
-              data-tip={r.title}
+              data-tip={r.value === 'digest' ? t('cloningDigestTip') : r.title}
               onClick={() => {
                 editorStore.setCloningReaction(r.value);
               }}
             >
-              {r.label}
+              {r.value === 'digest' ? t('digest') : r.label}
             </button>
           ))}
         </div>
@@ -202,68 +197,82 @@ export function CloningPanel({ doc }: Props) {
 
       {sidebarReaction === 'digest' && (
         <>
-          <h3 className="panel__heading">Digest with ticked enzymes</h3>
+          <h3 className="panel__heading">{t('cloningDigest')}</h3>
           {/* One status line whichever state the digest is in: scanning, every
               site blocked, nothing ticked, or the pieces. */}
           {!ready ? (
             <p className="panel__note" role="status">
-              Scanning for restriction sites…
+              {t('scanning')}
             </p>
           ) : enzymesUsed.length === 0 && blocked.ticked > 0 ? (
             <p className="panel__note panel__note--warn" role="status">
-              Every site of {blocked.enzymes.join(', ')} in {doc.name} is blocked by its{' '}
-              {describeHost(doc.methylation)} methylation, so nothing is cut. If the DNA came from a
-              dam−/dcm− strain or a PCR, say so under{' '}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  editorStore.setSidebarTab('enzymes');
+              <Trans
+                ns="digest"
+                i18nKey="blockedLink"
+                values={{
+                  names: blocked.enzymes.join(', '),
+                  doc: doc.name,
+                  host: hostLabel(doc.methylation, t),
                 }}
-              >
-                Grown in
-              </button>{' '}
-              in the Enzymes tab.
+                components={{
+                  choose: (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        editorStore.setSidebarTab('enzymes');
+                      }}
+                    />
+                  ),
+                }}
+              />
             </p>
           ) : enzymesUsed.length === 0 ? (
             <p className="panel__note" role="status">
-              No enzyme is ticked.{' '}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  editorStore.setSidebarTab('enzymes');
+              <Trans
+                ns="digest"
+                i18nKey="cloneEmpty"
+                values={{ doc: doc.name }}
+                components={{
+                  choose: (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        editorStore.setSidebarTab('enzymes');
+                      }}
+                    />
+                  ),
                 }}
-              >
-                Tick enzymes
-              </button>{' '}
-              in the Enzymes tab to cut {doc.name} with them.
-              {doc.isCircular
-                ? ''
-                : ' Uncut, the whole molecule is one fragment, with the ends it has.'}
+              />
+              {doc.isCircular ? '' : t('uncutMolecule')}
             </p>
           ) : (
             <p className="panel__note" role="status">
-              {namedEnzymes(enzymesUsed)}:{' '}
-              {total === 1 ? '1 fragment' : `${total.toLocaleString()} fragments`}, largest first
-              {total > listed.length
-                ? ` (the ${listed.length.toLocaleString()} that miss the fewest sites shown)`
-                : ''}
-              .
+              {t('cloneStatus', {
+                enzymes: namedEnzymes(enzymesUsed, (names, count) =>
+                  t('listMore', { names, count }),
+                ),
+                fragments: t('fragmentCount', { count: total, size: total.toLocaleString() }),
+                limited:
+                  total > listed.length
+                    ? t('fragmentLimit', { shown: listed.length.toLocaleString() })
+                    : '',
+              })}
             </p>
           )}
           {enzymesUsed.length > 0 && blocked.sites > 0 && (
             <p className="panel__note panel__note--quiet">
-              {blocked.sites === 1 ? '1 site' : `${blocked.sites.toLocaleString()} sites`} of{' '}
-              {blocked.enzymes.join(', ')} {blocked.sites === 1 ? 'is' : 'are'} left out: {doc.name}{' '}
-              is {describeHost(doc.methylation)}, and its methylation blocks{' '}
-              {blocked.sites === 1 ? 'it' : 'them'}.
+              {t('someBlocked', {
+                count: blocked.sites,
+                enzymes: blocked.enzymes.join(', '),
+                doc: doc.name,
+                host: hostLabel(doc.methylation, t),
+              })}
             </p>
           )}
           {!showCutSites && enzymesUsed.length > 0 && (
-            <p className="panel__note">
-              Cut sites are hidden in the views; this digest follows the ticks, not that toggle.
-            </p>
+            <p className="panel__note">{t('hiddenSites')}</p>
           )}
           {listed.length > 0 && (
             <ul className="fragment-list">
@@ -300,12 +309,12 @@ export function CloningPanel({ doc }: Props) {
               <button
                 type="button"
                 className="link panel__door"
-                data-tip="Every fragment, and the partial digest that misses some sites, on the Enzyme workspace's Digest page"
+                data-tip={t('allFragmentsTip')}
                 onClick={() => {
                   openEnzymeWorkspace(documentId, 'digest');
                 }}
               >
-                All fragments and partial digest ›
+                {t('allFragments')}
               </button>
             </div>
           )}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 
 import { SeqDocument, createFeature, rangeSegment } from '@/core';
 
@@ -311,21 +311,40 @@ describe('LinearSequenceView', () => {
     expect(editorStore.getState().selection).toBeNull();
   });
 
-  it('shows the bases alone in the reader, whatever the toggles say', () => {
-    act(() => {
-      editorStore.openDocument(doc);
-      editorStore.setShowComplement(true);
+  it.each([false, true])('switches sequence tracks from its own toolbar (reader: %s)', (reader) => {
+    const cds = createFeature({
+      id: 'cds',
+      type: 'CDS',
+      name: 'example',
+      segments: [rangeSegment(0, 600)],
     });
-    const spacerHeight = (view: ReturnType<typeof render>): number => {
+    const dna = SeqDocument.create({ sequence: 'ACGT'.repeat(500), features: [cds] });
+    act(() => {
+      editorStore.openDocument(dna);
+      editorStore.setShowComplement(true);
+      editorStore.setShowTranslations(true);
+    });
+    const view = render(<LinearSequenceView doc={dna} reader={reader} />);
+    const toolbar = within(view.getByRole('toolbar', { name: 'Sequence display' }));
+    expect(toolbar.getAllByRole('button')).toHaveLength(2);
+    const spacerHeight = (): number => {
       const spacer = view.container.querySelector<HTMLElement>('.seq-view__spacer');
       if (spacer === null) throw new Error('no spacer');
       return parseFloat(spacer.style.height);
     };
-    const full = render(<LinearSequenceView doc={doc} />);
-    const fullHeight = spacerHeight(full);
-    full.unmount();
-    const reader = render(<LinearSequenceView doc={doc} reader />);
-    expect(spacerHeight(reader)).toBeLessThan(fullHeight);
+    const fullHeight = spacerHeight();
+    const complement = toolbar.getByRole('button', { name: 'Complement', pressed: true });
+    fireEvent.click(complement);
+    expect(complement).toHaveAttribute('aria-pressed', 'false');
+    const withoutComplement = spacerHeight();
+    expect(withoutComplement).toBeLessThan(fullHeight);
+    const translations = toolbar.getByRole('button', { name: 'Translations', pressed: true });
+    fireEvent.click(translations);
+    expect(translations).toHaveAttribute('aria-pressed', 'false');
+    expect(spacerHeight()).toBeLessThan(withoutComplement);
+    fireEvent.click(complement);
+    fireEvent.click(translations);
+    expect(spacerHeight()).toBe(fullHeight);
   });
 
   it('sends a click on a clickable previewed span to the panel that drew it', () => {

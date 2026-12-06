@@ -586,39 +586,56 @@ function pairJudge(
 }
 
 /** "3,224 + 1,137 bp", the band sizes as a gel would show them. */
-export function describeBands(profile: DigestProfile, max = 4): string {
+export function describeBands(
+  profile: DigestProfile,
+  max = 4,
+  more = (count: number) => ` + ${count} more`,
+): string {
   const shown = profile.bands
     .slice(0, max)
     .map((b) => `${formatInt(b.length)}${b.fragments.length > 1 ? ` ×${b.fragments.length}` : ''}`);
   const rest = profile.bands.length - shown.length;
-  return `${shown.join(' + ')}${rest > 0 ? ` + ${rest} more` : ''} bp`;
+  return `${shown.join(' + ')}${rest > 0 ? more(rest) : ''} bp`;
 }
 
+/** Text used to present the warnings implied by a lane's profile. */
+export interface GelProblemText {
+  oneBand(): string;
+  together(sizes: readonly number[]): string;
+  shared(fragments: number, bands: number): string;
+  small(count: number, min: number): string;
+  large(count: number, max: number): string;
+}
+
+const englishProblemText: GelProblemText = {
+  oneBand: () => 'one band, so there is nothing to tell apart',
+  together: (sizes) => `${sizes.map(formatInt).join(' and ')} run together`,
+  shared: (fragments, bands) => `${fragments} fragments run together under ${bands} bands`,
+  small: (count, min) =>
+    `${count} ${count === 1 ? 'band is' : 'bands are'} under ${formatInt(min)} bp and may run off`,
+  large: (count, max) => `${count} bands are over ${formatInt(max)} bp and compress`,
+};
+
 /** Why a gel would not be read at a glance; empty when it would. */
-export function bandProblems(profile: DigestProfile, options: GelOptions = {}): string[] {
+export function bandProblems(
+  profile: DigestProfile,
+  options: GelOptions = {},
+  text: GelProblemText = englishProblemText,
+): string[] {
   const { minVisible, maxResolved } = { ...DEFAULT_GEL, ...options };
   const out: string[] = [];
-  if (profile.bands.length < 2) out.push('one band, so there is nothing to tell apart');
+  if (profile.bands.length < 2) out.push(text.oneBand());
   const shared = profile.bands.filter((b) => b.fragments.length > 1);
   const one = shared[0];
   if (one !== undefined) {
-    // One pair or triple is worth naming; a lane full of them is a count.
-    // A digest of every single cutter of a plasmid has a dozen such groups,
-    // and listing them all is a paragraph nobody reads.
     out.push(
       shared.length === 1 && one.fragments.length <= 3
-        ? `${one.fragments.map(formatInt).join(' and ')} run together`
-        : `${profile.comigrating} fragments run together under ${shared.length} bands`,
+        ? text.together(one.fragments)
+        : text.shared(profile.comigrating, shared.length),
     );
   }
-  if (profile.tooSmall > 0) {
-    out.push(
-      `${profile.tooSmall} ${profile.tooSmall === 1 ? 'band is' : 'bands are'} under ${formatInt(minVisible)} bp and may run off`,
-    );
-  }
-  if (profile.tooLarge > 1) {
-    out.push(`${profile.tooLarge} bands are over ${formatInt(maxResolved)} bp and compress`);
-  }
+  if (profile.tooSmall > 0) out.push(text.small(profile.tooSmall, minVisible));
+  if (profile.tooLarge > 1) out.push(text.large(profile.tooLarge, maxResolved));
   return out;
 }
 

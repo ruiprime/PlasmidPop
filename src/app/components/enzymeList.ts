@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 
 import {
@@ -10,9 +11,7 @@ import {
   type GelOptions,
   type SeqDocument,
   activeEnzymes,
-  bandProblems,
   compareDiagnostic,
-  describeBands,
   digestFragments,
   enzymeDigest,
   gelProfile,
@@ -28,6 +27,7 @@ import { editorStore } from '../state/editorStore';
 import { useRemembered } from '../state/panelMemory';
 import { useGelOptions } from '../state/useGel';
 import { useEditorState } from '../state/useEditorStore';
+import { type DigestT, bandSizes, gelProblems } from './gelText';
 import { type GelLane } from './Gel';
 
 const NO_SITES: readonly CutSite[] = [];
@@ -65,10 +65,10 @@ const MAX_SINGLE_LANES = 3;
 export const MAX_PAIR_CUTS = 3;
 
 /** "2,181 and 2,180", the pieces hidden under one band. */
-function describeBandFragments(band: GelBand): string {
+function describeBandFragments(band: GelBand, t: DigestT): string {
   const shown = band.fragments.slice(0, 3).map((n) => n.toLocaleString());
   const rest = band.fragments.length - shown.length;
-  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(' and ');
+  return rest > 0 ? t('listMore', { names: shown.join(', '), count: rest }) : shown.join(t('and'));
 }
 
 /**
@@ -76,7 +76,7 @@ function describeBandFragments(band: GelBand): string {
  * `pieces` are the fragments the lane was drawn from; `who` prefixes the
  * tooltip, for a lane that is one of several.
  */
-export function pickPiece(pieces: readonly Fragment[], who: string) {
+export function pickPiece(pieces: readonly Fragment[], who: string, t: DigestT) {
   return {
     onPick: (band: GelBand) => {
       const piece = pieces.find((f) => f.length === band.length);
@@ -87,17 +87,23 @@ export function pickPiece(pieces: readonly Fragment[], who: string) {
     pickTitle: (band: GelBand) =>
       `${who}${
         band.fragments.length > 1
-          ? `${describeBandFragments(band)} bp run here; select the ${band.length.toLocaleString()} bp one`
-          : `Select the ${band.length.toLocaleString()} bp fragment in the views`
+          ? t('selectSharedBand', {
+              lengths: describeBandFragments(band, t),
+              size: band.length.toLocaleString(),
+            })
+          : t('selectBand', { size: band.length.toLocaleString() })
       }`,
   };
 }
 
 /** How everything ticked together would read on a gel, in a sentence. */
-export function gelSentence(ticked: DigestProfile, gel: GelOptions): string {
+export function gelSentence(ticked: DigestProfile, gel: GelOptions, t: DigestT): string {
   return ticked.misleading
-    ? `On a gel: ${describeBands(ticked, 6)} — ${bandProblems(ticked, gel).join('; ')}.`
-    : `On a gel: ${ticked.bands.length === 1 ? '1 band' : `${ticked.bands.length} bands`}, ${describeBands(ticked, 6)}.`;
+    ? t('gelWarnings', {
+        sizes: bandSizes(ticked, t, 6),
+        problems: gelProblems(ticked, gel, t).join(t('listSeparator')),
+      })
+    : t('gelReading', { count: ticked.bands.length, sizes: bandSizes(ticked, t, 6) });
 }
 
 /** An enzyme that may go into a double digest: a row of the list, filters aside. */
@@ -143,6 +149,7 @@ export function useEnzymeList(doc: SeqDocument) {
     enzymeGroupIsoschizomers: grouped,
     enzymeSortReversed: reversed,
   } = useEditorState();
+  const { t } = useTranslation('digest');
   const gel = useGelOptions();
   const [filter, setFilter] = useRemembered('enzymes.filter', documentId, '');
   // The sites, once the restriction scan has answered for this document;
@@ -276,28 +283,31 @@ export function useEnzymeList(doc: SeqDocument) {
     const alone = n >= 2 && n <= MAX_SINGLE_LANES;
     // A lane is narrow, so the heading under it is a name or a count, never
     // a list of five enzymes run together into one word.
+    const combinedName = n === 2 ? t('both') : t('all', { count: n });
     const combined: GelLane = {
       profile: ticked,
       label:
         n === 1
-          ? (tickedGroups[0]?.name ?? 'Digest')
+          ? (tickedGroups[0]?.name ?? t('digest'))
           : alone
-            ? n === 2
-              ? 'Both'
-              : `All ${n}`
-            : `${n} enzymes`,
-      ...pickPiece(fragments, alone ? `${n === 2 ? 'Both' : `All ${n}`}: ` : ''),
+            ? combinedName
+            : t('enzymesN', { count: n }),
+      ...pickPiece(fragments, alone ? t('lanePrefix', { name: combinedName }) : '', t),
     };
     if (!alone) return [combined];
     return [
       ...tickedGroups.map((g) => ({
         profile: g.profile,
         label: g.name,
-        ...pickPiece(digestFragments(cuts(g), doc.length, doc.topology), `${g.name} alone: `),
+        ...pickPiece(
+          digestFragments(cuts(g), doc.length, doc.topology),
+          t('alone', { name: g.name }),
+          t,
+        ),
       })),
       combined,
     ];
-  }, [tickedGroups, ticked, fragments, cuts, doc.length, doc.topology]);
+  }, [tickedGroups, ticked, fragments, cuts, doc.length, doc.topology, t]);
 
   /**
    * What one row of the list stands for: an enzyme, or with isoschizomers

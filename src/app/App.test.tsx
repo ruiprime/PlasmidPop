@@ -656,11 +656,13 @@ describe('find and feature editing', () => {
 });
 
 describe('toolbar', () => {
-  it('toggles the complement strand and translations with pressed buttons', () => {
+  it('controls sequence tracks inside the sequence pane and cut sites from the edit bar', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
-    const complement = screen.getByRole('button', { name: 'Complement' });
-    const translations = screen.getByRole('button', { name: 'Translations' });
+    const sequenceBar = screen.getByRole('toolbar', { name: 'Sequence display' });
+    const editBar = screen.getByRole('toolbar', { name: 'Edit' });
+    const complement = within(sequenceBar).getByRole('button', { name: 'Complement' });
+    const translations = within(sequenceBar).getByRole('button', { name: 'Translations' });
     expect(complement).toHaveAttribute('aria-pressed', 'true');
     expect(editorStore.getState().showComplement).toBe(true);
     fireEvent.click(complement);
@@ -670,11 +672,19 @@ describe('toolbar', () => {
     fireEvent.click(translations);
     expect(editorStore.getState().showTranslations).toBe(!before);
     expect(translations).toHaveAttribute('aria-pressed', String(!before));
-    const cutSites = screen.getByRole('button', { name: 'Cut sites' });
+    const cutSites = within(editBar).getByRole('button', { name: 'Cut sites' });
     expect(cutSites).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(cutSites);
     expect(cutSites).toHaveAttribute('aria-pressed', 'false');
     expect(editorStore.getState().showCutSites).toBe(false);
+    fireEvent.click(within(editBar).getByRole('button', { name: 'Map' }));
+    expect(screen.queryByRole('toolbar', { name: 'Sequence display' })).toBeNull();
+    expect(cutSites).toBeInTheDocument();
+    fireEvent.click(within(editBar).getByRole('button', { name: 'Sequence' }));
+    expect(screen.getByRole('button', { name: 'Complement' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     act(() => {
       editorStore.setShowCutSites(true);
     });

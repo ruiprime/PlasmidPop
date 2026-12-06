@@ -15,7 +15,12 @@ import { analytics, openFailedName } from './analytics';
 import { type Example } from './examples';
 import { openFailureFacts } from './reportProblem';
 import { detectOnOpen } from './state/detection';
-import { type ImportSummary, type OpenStorage, editorStore } from './state/editorStore';
+import {
+  type ImportSummary,
+  type OpenMessage,
+  type OpenStorage,
+  editorStore,
+} from './state/editorStore';
 
 /** What the file pickers offer: every format `readSequenceData` reads. */
 export const SEQUENCE_FILE_ACCEPT =
@@ -31,6 +36,14 @@ const NAMES_FORMATS: ReadonlySet<OpenFailureReason> = new Set([
   'binary',
   'empty',
 ]);
+
+/** Keep parser diagnostics intact and translate the recovery advice around them. */
+function openFailureMessage(error: unknown, formats: boolean): OpenMessage {
+  const reason = openFailureReason(error);
+  const detail = error instanceof Error ? error.message : String(error);
+  if (reason === 'empty' || reason === 'binary') return { key: `error.${reason}`, formats };
+  return { key: 'error.detail', values: { detail }, formats };
+}
 
 /** The message for a failed open, and the reason to report with it. */
 export function describeOpenFailure(e: unknown): { message: string; reason: OpenFailureReason } {
@@ -89,7 +102,9 @@ export async function openFile(file: File, options: OpenOptions = {}): Promise<s
   const unsupported = UNSUPPORTED[ext];
   if (unsupported !== undefined) {
     analytics.track('file', 'open-failed', openFailedName(file.name, 'unsupported'));
-    editorStore.failOpen(unsupported, openFailureFacts('unsupported', { fileName: file.name }));
+    editorStore.failOpen(unsupported, openFailureFacts('unsupported', { fileName: file.name }), {
+      key: 'error.geneious',
+    });
     return null;
   }
   let data: ArrayBuffer;
@@ -100,6 +115,7 @@ export async function openFile(file: File, options: OpenOptions = {}): Promise<s
     editorStore.failOpen(
       `Could not read "${file.name}".`,
       openFailureFacts('unreadable', { fileName: file.name }),
+      { key: 'error.readFile', values: { name: file.name } },
     );
     return null;
   }
@@ -127,6 +143,7 @@ export async function openFile(file: File, options: OpenOptions = {}): Promise<s
     editorStore.failOpen(
       failure.message,
       openFailureFacts(failure.reason, { fileName: file.name, bytes: new Uint8Array(data) }, e),
+      openFailureMessage(e, NAMES_FORMATS.has(failure.reason)),
     );
     return null;
   }
@@ -161,13 +178,17 @@ function withFolder(doc: SeqDocument, folder: string | null): SeqDocument {
  */
 async function importFiles(files: readonly File[]): Promise<void> {
   const records: ArchiveRecord[] = [];
-  const skipped: { name: string; reason: string }[] = [];
+  const skipped: { name: string; reason: string; display?: OpenMessage }[] = [];
   for (const file of files) {
     let data: ArrayBuffer;
     try {
       data = await file.arrayBuffer();
     } catch {
-      skipped.push({ name: file.name, reason: 'Could not be read' });
+      skipped.push({
+        name: file.name,
+        reason: 'Could not be read',
+        display: { key: 'error.unreadable' },
+      });
       continue;
     }
     try {
@@ -198,7 +219,11 @@ async function importFiles(files: readonly File[]): Promise<void> {
     } catch (e) {
       const failure = describeOpenFailure(e);
       analytics.track('file', 'open-failed', openFailedName(file.name, failure.reason));
-      skipped.push({ name: file.name, reason: failure.message });
+      skipped.push({
+        name: file.name,
+        reason: failure.message,
+        display: openFailureMessage(e, NAMES_FORMATS.has(failure.reason)),
+      });
     }
   }
   const before = new Set(editorStore.getState().documents.map((d) => d.documentId));
@@ -232,6 +257,7 @@ async function importFiles(files: readonly File[]): Promise<void> {
       : `${files.length} files`;
   const summary: ImportSummary = {
     source,
+    ...(files.length === 1 && archives.length === 1 ? {} : { sourceCount: files.length }),
     opened: seen.size - [...seen].filter((id) => before.has(id)).length,
     alreadyOpen,
     skipped,
@@ -255,6 +281,7 @@ export function openText(
     editorStore.failOpen(
       e instanceof Error ? e.message : String(e),
       openFailureFacts(openFailureReason(e), { fileName, text }, e),
+      openFailureMessage(e, false),
     );
     return null;
   }
@@ -275,6 +302,7 @@ export function openPastedText(text: string): void {
       editorStore.failOpen(
         'Pasted text is not a GenBank or FASTA record and contains characters outside the IUPAC nucleotide alphabet.',
         openFailureFacts(e.reason, { fileName: null, text }, e),
+        { key: 'error.paste' },
       );
       return;
     }

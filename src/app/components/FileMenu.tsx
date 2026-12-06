@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { analytics } from '../analytics';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 
@@ -52,6 +53,8 @@ function Item({ children, shortcut, tip, disabled, onClick }: ItemProps) {
 
 /** Every file-level action for the open document, behind one "File" button. */
 export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
+  const { t } = useTranslation('files');
+  const formatName = doc.isProtein ? 'GenPept' : 'GenBank';
   const shareKey = useBindingLabel('share-link');
   const compareKey = useBindingLabel('compare-with');
   const {
@@ -133,48 +136,49 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
       <button
         type="button"
         className="button"
-        aria-label="File"
-        data-tip="File: open, save, export and share"
+        aria-label={t('menu.file')}
+        data-tip={t('menu.tip')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon="file">File</ToolbarContent> <span className="button__caret">▾</span>
+        <ToolbarContent icon="file">{t('menu.file')}</ToolbarContent>{' '}
+        <span className="button__caret">▾</span>
       </button>
       {open && (
-        <div className="menu__list menu__list--start" role="menu" aria-label="File">
+        <div className="menu__list menu__list--start" role="menu" aria-label={t('menu.file')}>
           <Item
-            tip="Start an empty sequence to type or paste into"
+            tip={t('menu.newTip')}
             onClick={run(() => {
               editorStore.requestNewDocument();
             })}
           >
-            New
+            {t('menu.new')}
           </Item>
-          <Item onClick={run(onOpenFile)}>Open file…</Item>
+          <Item onClick={run(onOpenFile)}>{t('menu.open')}</Item>
           <Item
-            tip="Fetch GenBank or GenPept records by accession number. Only the accessions are sent, to NCBI."
+            tip={t('menu.ncbiTip')}
             onClick={run(() => {
               editorStore.requestNcbi();
             })}
           >
-            Open from NCBI…
+            {t('menu.ncbi')}
           </Item>
           <Item
-            tip="Check a plate of whole-plasmid sequencing results against the constructs they should be"
+            tip={t('menu.verifyTip')}
             onClick={run(() => {
               editorStore.requestVerifyClones();
             })}
           >
-            Verify clones…
+            {t('menu.verify')}
           </Item>
           <Item
-            tip="Align three to fifty sequences with each other, from a box of records, without opening them"
+            tip={t('menu.alignTip')}
             onClick={run(() => {
               editorStore.requestMsa();
             })}
           >
-            Multiple alignment…
+            {t('menu.align')}
           </Item>
           {example !== undefined && (
             <Item
@@ -182,92 +186,88 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
                 openExample(example);
               })}
             >
-              Open example
+              {t('menu.example')}
             </Item>
           )}
           <div className="menu__separator" role="separator" />
           {scratch && (
             <Item
-              tip="This document was made along the way and goes after a while. Keep it under Recent files."
+              tip={t('menu.keepTip')}
               onClick={run(() => {
                 if (documentId !== null) report(persistence.keepStored([documentId]));
               })}
             >
-              Keep this document
+              {t('menu.keep')}
             </Item>
           )}
           <Item
             shortcut="Ctrl+S"
             tip={
               derived
-                ? `Write this copy out as a ${doc.isProtein ? 'GenPept' : 'GenBank'} file, after a look at what changed`
-                : `Write this document out as a ${doc.isProtein ? 'GenPept' : 'GenBank'} file`
+                ? t('menu.downloadCopyTip', { format: formatName })
+                : t('menu.downloadTip', { format: formatName })
             }
             onClick={run(() => {
               report(persistence.download());
             })}
           >
-            {doc.isProtein ? 'Download GenPept…' : 'Download GenBank…'}
+            {t('menu.download', { format: formatName })}
           </Item>
           <Item
-            tip={`Write this document out as a SnapGene .${doc.isProtein ? 'prot' : 'dna'} file. What SnapGene cannot hold is listed first.`}
+            tip={t('menu.snapTip', { ext: doc.isProtein ? 'prot' : 'dna' })}
             onClick={run(() => {
               report(persistence.downloadSnapGene());
             })}
           >
-            Download SnapGene…
+            {t('menu.snap')}
           </Item>
           <Item
             shortcut={shareKey}
-            tip="A link that carries this document inside it — nothing is uploaded"
+            tip={t('menu.shareTip')}
             onClick={run(() => {
               report(copyShareLink(doc));
             })}
           >
-            Copy share link
+            {t('menu.share')}
           </Item>
           <Item
             disabled={!hasSelection}
-            tip="A link that carries only the selection, as a linear document with its features — shorter than one to the whole"
+            tip={t('menu.selectionLinkTip')}
             onClick={run(() => {
               if (selection === null) return;
               report(copyShareLink(doc, selection));
             })}
           >
-            Copy link to selection
+            {t('menu.selectionLink')}
           </Item>
-          <Item
-            shortcut={compareKey}
-            tip="Show how this document differs from another open document or a file on disk. Neither is changed and nothing is opened."
-            onClick={run(onCompare)}
-          >
-            Compare with…
+          <Item shortcut={compareKey} tip={t('menu.compareTip')} onClick={run(onCompare)}>
+            {t('menu.compare')}
           </Item>
           <div className="menu__separator" role="separator" />
           <Item
-            tip="Every document with its undo history, and your primers, parts and imported tables, as one ZIP file. Nothing is uploaded."
+            tip={t('menu.backupTip')}
             onClick={run(() => {
               report(backUpAll());
             })}
           >
-            Back up all documents…
+            {t('menu.backup')}
           </Item>
           <Item
-            tip="Read a backup file back in. Documents are merged by id; a copy here that is as new or newer is kept."
+            tip={t('menu.restoreTip')}
             onClick={run(() => {
               report(pickBackupAndRestore());
             })}
           >
-            Restore from backup…
+            {t('menu.restore')}
           </Item>
           <div className="menu__separator" role="separator" />
           <Item
-            tip="The map or the sequence view as an SVG or PNG file for figures: what is on it, how big, on pages if you like"
+            tip={t('menu.figureTip')}
             onClick={run(() => {
               setExporting(true);
             })}
           >
-            Export figure…
+            {t('menu.figure')}
           </Item>
           <Item
             onClick={run(() => {
@@ -275,11 +275,11 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
               downloadText(fileNameFor(doc, 'fasta'), serialize(doc, 'fasta'));
             })}
           >
-            Export sequence as FASTA
+            {t('menu.fasta')}
           </Item>
           {doc.read !== null ? (
             <Item
-              tip="The read's bases with their base qualities (Phred + 33), as a FASTQ file; the trace and features are left out"
+              tip={t('menu.fastqTip')}
               onClick={run(() => {
                 analytics.track('file', 'export', 'fastq');
                 attempt(() => {
@@ -287,16 +287,12 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
                 });
               })}
             >
-              Export read as FASTQ
+              {t('menu.fastq')}
             </Item>
           ) : (
             readSetAside(doc, history) && (
-              <Item
-                disabled
-                tip="The bases were edited since the read was opened, so its qualities no longer describe them. Undo back to the read to export it as FASTQ."
-                onClick={() => undefined}
-              >
-                Export read as FASTQ
+              <Item disabled tip={t('menu.fastqEdited')} onClick={() => undefined}>
+                {t('menu.fastq')}
               </Item>
             )
           )}
@@ -304,17 +300,17 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
             disabled={cdsFeatures.length === 0}
             tip={
               doc.isProtein
-                ? 'A protein document is already residues: use Export sequence as FASTA'
+                ? t('menu.isProtein')
                 : cdsFeatures.length === 0
-                  ? 'This document has no CDS feature to translate: annotate one, or use an ORF from the ORFs tab'
-                  : 'The protein of every CDS feature as one protein FASTA file (.faa)'
+                  ? t('menu.noCds')
+                  : t('menu.cdsTip')
             }
             onClick={run(() => {
               analytics.track('file', 'export', 'protein-fasta');
               downloadText(cdsProteinFileName(doc), cdsProteinFasta(doc, cdsFeatures));
             })}
           >
-            Download protein FASTA…
+            {t('menu.protein')}
           </Item>
           <Item
             disabled={!hasSelection}
@@ -325,7 +321,7 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
               downloadText(fileNameFor(sub, 'genbank'), serialize(sub, 'genbank'));
             })}
           >
-            {doc.isProtein ? 'Export selection as GenPept' : 'Export selection as GenBank'}
+            {t('menu.selectionFormat', { format: formatName })}
           </Item>
           <Item
             disabled={!hasSelection}
@@ -336,24 +332,24 @@ export function FileMenu({ doc, onOpenFile, onCompare }: Props) {
               downloadText(fileNameFor(sub, 'fasta'), serialize(sub, 'fasta'));
             })}
           >
-            Export selection as FASTA
+            {t('menu.selectionFasta')}
           </Item>
           <div className="menu__separator" role="separator" />
           <Item
-            tip="Go to the list of files stored in this browser (the open tabs stay open)"
+            tip={t('menu.showTip')}
             onClick={run(() => {
               editorStore.showFiles();
             })}
           >
-            Show files
+            {t('menu.show')}
           </Item>
           <Item
-            tip="Close this tab (the document stays stored in this browser)"
+            tip={t('menu.closeTip')}
             onClick={run(() => {
               editorStore.closeDocument();
             })}
           >
-            Close
+            {t('menu.close')}
           </Item>
         </div>
       )}

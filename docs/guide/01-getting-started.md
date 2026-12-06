@@ -92,22 +92,21 @@ goes after 30 days unless you keep it. See [Files and storage](02-files.md).
 
 - **Toolbar** (top): the logo, the document name (click it to rename), its
   length and topology, then the **File** menu, **Undo / Redo** (the curved arrows) with the
-  history list, the view switcher (**Sequence**, **Map**, **Both**), the
-  **Complement**, **Translations** and **Cut sites** toggles, the
-  **Format** and **Edits** menus, and the **?** button that opens this
-  guide. On a narrow or short window (a phone on its side) the three
-  toggles are the first items of **Format** instead.
+  history list, the **Format** and **Edits** menus, the language selector
+  and the **?** button that opens this guide.
 - **Document tabs** (under the toolbar): **Files**, the
   [**Bench**](12-cloning.md#the-bench), then one tab per open document, and
   **+** for a new one. Tabs can be dragged into another order.
 - **Edit bar** (under the tabs): Add feature, Delete selection (a bin icon),
-  Reverse complement, Style, Case, Set origin here, Make circular / linear
-  and Find (a magnifier icon), and on a sticky-ended fragment Blunt (fill in)
-  and Blunt (trim). On a narrow window Style, Case, Set origin
-  here and Make circular / linear are behind a **More ▾** button. The hint at
+  Reverse complement, Style, Case and Set origin here. After **Make linear**
+  or **Make circular**, choose **Sequence**, **Map** or **Both**, toggle
+  **Cut sites**, or open **Find** (the magnifier). Sticky-ended fragments
+  also have Blunt (fill in) and Blunt (trim). On a narrow edit bar, **More ▾**
+  holds Style, Case and Set origin here. The hint at
   the right says "Insert bases…"; hover it for the typing and copy keys.
 - **Views**: the circular map on the left and the linear sequence view on the
-  right. Both show the same selection and the same features.
+  right. Both show the same selection and the same features. The toolbar above
+  the sequence has two buttons, **Complement** and **Translations**.
 - **Sidebar** (right): tabs for Features, ORFs, Translate, Primers, Enzymes,
   CRISPR, Cloning, Align and History (and Protein in front of a protein), in a narrow rail down the right-hand edge,
   each an icon above its label turned on its side. On a window too short for

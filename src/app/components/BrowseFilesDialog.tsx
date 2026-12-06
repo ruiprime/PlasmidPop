@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -75,32 +76,30 @@ const TAG_NEW = 'new';
 const TAG_PREFIX = 'tag:';
 
 const SORTS: readonly { readonly key: SortKey; readonly label: string }[] = [
-  { key: 'updated', label: 'Last updated' },
-  { key: 'name', label: 'Name' },
-  { key: 'size', label: 'Size' },
+  { key: 'updated', label: 'browse.sortOption.updated' },
+  { key: 'name', label: 'browse.sortOption.name' },
+  { key: 'size', label: 'browse.sortOption.size' },
 ];
 
 /** The filter menus' choices, in the order shown; the first of each is "no filter". */
 const MOLECULES: readonly { readonly value: MoleculeFilter; readonly label: string }[] = [
-  { value: 'any', label: 'DNA and protein' },
-  { value: 'dna', label: 'DNA' },
-  { value: 'protein', label: 'Protein' },
+  { value: 'any', label: 'browse.moleculeOption.any' },
+  { value: 'dna', label: 'browse.moleculeOption.dna' },
+  { value: 'protein', label: 'browse.moleculeOption.protein' },
 ];
 const TOPOLOGIES: readonly { readonly value: TopologyFilter; readonly label: string }[] = [
-  { value: 'any', label: 'Any' },
-  { value: 'circular', label: 'Circular (plasmids)' },
-  { value: 'linear', label: 'Linear DNA' },
+  { value: 'any', label: 'browse.topologyOption.any' },
+  { value: 'circular', label: 'browse.topologyOption.circular' },
+  { value: 'linear', label: 'browse.topologyOption.linear' },
 ];
 const UPDATES: readonly { readonly value: UpdatedFilter; readonly label: string }[] = [
-  { value: 'any', label: 'Any time' },
-  { value: 'day', label: 'Past day' },
-  { value: 'week', label: 'Past 7 days' },
-  { value: 'month', label: 'Past 30 days' },
-  { value: 'older', label: 'Older than 30 days' },
+  { value: 'any', label: 'browse.ageOption.any' },
+  { value: 'day', label: 'browse.ageOption.day' },
+  { value: 'week', label: 'browse.ageOption.week' },
+  { value: 'month', label: 'browse.ageOption.month' },
+  { value: 'older', label: 'browse.ageOption.older' },
 ];
 const FAMILY_ANY = '';
-
-const count = (n: number): string => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`;
 
 /**
  * Every stored document, kept and unkept (item 111): search by name or file
@@ -114,6 +113,7 @@ export function BrowseFilesDialog({
   selectionActions,
   onClose,
 }: Props) {
+  const { t } = useTranslation('files');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('updated');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -233,15 +233,15 @@ export function BrowseFilesDialog({
         aria-labelledby="browse-title"
       >
         <h2 id="browse-title" className="dialog__title">
-          All files
+          {t('browse.allFiles')}
         </h2>
         <div className="browse__controls">
           <input
             ref={searchRef}
             className="panel__search"
             type="search"
-            aria-label="Search by name or file name"
-            placeholder="Search by name or file name"
+            aria-label={t('browse.search')}
+            placeholder={t('browse.search')}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -252,7 +252,7 @@ export function BrowseFilesDialog({
             }}
           />
           <label className="browse__sort">
-            <span>Sort by</span>
+            <span>{t('browse.sort')}</span>
             <select
               className="panel__select"
               value={sort}
@@ -262,7 +262,7 @@ export function BrowseFilesDialog({
             >
               {SORTS.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.label}
+                  {t(s.label)}
                 </option>
               ))}
             </select>
@@ -272,28 +272,33 @@ export function BrowseFilesDialog({
             className="button button--small browse__filter-toggle"
             aria-expanded={filtersOpen}
             aria-controls="browse-filters"
-            data-tip="Narrow the list by molecule, topology, last update or made-from family"
+            data-tip={t('browse.filterTip')}
             onClick={() => {
               setFiltersOpen(!filtersOpen);
             }}
           >
-            {filterCount > 0 ? `Filters (${filterCount.toString()})` : 'Filters'}
+            {filterCount > 0 ? t('browse.filterCount', { count: filterCount }) : t('browse.filter')}
           </button>
           {narrowed && (
             <button
               type="button"
               className="button button--quiet button--small browse__clear"
-              data-tip="Show every document again: clears the search, the filters and the tags chosen"
+              data-tip={t('browse.clearTip')}
               onClick={clearFilters}
             >
-              Clear filters
+              {t('browse.clear')}
             </button>
           )}
         </div>
         {filtersOpen && (
-          <div id="browse-filters" className="browse__filters" role="group" aria-label="Filters">
+          <div
+            id="browse-filters"
+            className="browse__filters"
+            role="group"
+            aria-label={t('browse.filter')}
+          >
             <label className="browse__filter">
-              <span>Molecule</span>
+              <span>{t('browse.molecule')}</span>
               <select
                 className="panel__select"
                 value={active.molecule}
@@ -305,13 +310,13 @@ export function BrowseFilesDialog({
               >
                 {MOLECULES.map((m) => (
                   <option key={m.value} value={m.value}>
-                    {m.label}
+                    {t(m.label)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="browse__filter">
-              <span>Topology</span>
+              <span>{t('browse.topology')}</span>
               <select
                 className="panel__select"
                 value={active.topology}
@@ -321,18 +326,15 @@ export function BrowseFilesDialog({
                   });
                 }}
               >
-                {TOPOLOGIES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
+                {TOPOLOGIES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {t(item.label)}
                   </option>
                 ))}
               </select>
             </label>
-            <label
-              className="browse__filter"
-              data-tip="Storage keeps when a document last changed, not when it was made"
-            >
-              <span>Last updated</span>
+            <label className="browse__filter" data-tip={t('browse.updatedTip')}>
+              <span>{t('browse.updated')}</span>
               <select
                 className="panel__select"
                 value={active.updated}
@@ -344,17 +346,14 @@ export function BrowseFilesDialog({
               >
                 {UPDATES.map((u) => (
                   <option key={u.value} value={u.value}>
-                    {u.label}
+                    {t(u.label)}
                   </option>
                 ))}
               </select>
             </label>
             {families.length > 0 && (
-              <label
-                className="browse__filter"
-                data-tip="The documents made from one parent, kept and unkept"
-              >
-                <span>Made from</span>
+              <label className="browse__filter" data-tip={t('browse.familyTip')}>
+                <span>{t('browse.family')}</span>
                 <select
                   className="panel__select"
                   value={active.family ?? FAMILY_ANY}
@@ -362,7 +361,7 @@ export function BrowseFilesDialog({
                     setFilter({ family: e.target.value === FAMILY_ANY ? null : e.target.value });
                   }}
                 >
-                  <option value={FAMILY_ANY}>Any parent</option>
+                  <option value={FAMILY_ANY}>{t('browse.anyParent')}</option>
                   {families.map((f) => (
                     <option key={f.parentChecksum} value={f.parentChecksum}>
                       {f.parentName} ({f.count})
@@ -374,7 +373,7 @@ export function BrowseFilesDialog({
           </div>
         )}
         {(tags.length > 0 || filter.kind !== 'all') && (
-          <div className="browse__tags" role="group" aria-label="Tags">
+          <div className="browse__tags" role="group" aria-label={t('browse.tags')}>
             <button
               type="button"
               className="button button--small button--toggle features__chip"
@@ -383,7 +382,7 @@ export function BrowseFilesDialog({
                 look(ALL_FILES);
               }}
             >
-              <span className="features__chip-type">All</span>
+              <span className="features__chip-type">{t('browse.all')}</span>
               <span className="features__chip-count">{documents.length.toLocaleString()}</span>
             </button>
             <button
@@ -394,22 +393,22 @@ export function BrowseFilesDialog({
                 look(toggleUntaggedInFilter(filter));
               }}
             >
-              <span className="features__chip-type">Untagged</span>
+              <span className="features__chip-type">{t('browse.untagged')}</span>
               <span className="features__chip-count">{untagged.toLocaleString()}</span>
             </button>
-            {tags.map((t) => (
+            {tags.map((tag) => (
               <button
-                key={t.name}
+                key={tag.name}
                 type="button"
                 className="button button--small button--toggle features__chip"
-                aria-pressed={filter.kind === 'tags' && hasTag(filter.names, t.name)}
-                data-tip="Show the documents with this tag; choose several to show those with all of them"
+                aria-pressed={filter.kind === 'tags' && hasTag(filter.names, tag.name)}
+                data-tip={t('browse.tagTip')}
                 onClick={() => {
-                  look(toggleTagInFilter(filter, t.name));
+                  look(toggleTagInFilter(filter, tag.name));
                 }}
               >
-                <span className="features__chip-type">{t.name}</span>
-                <span className="features__chip-count">{t.count.toLocaleString()}</span>
+                <span className="features__chip-type">{tag.name}</span>
+                <span className="features__chip-count">{tag.count.toLocaleString()}</span>
               </button>
             ))}
           </div>
@@ -419,7 +418,7 @@ export function BrowseFilesDialog({
             {renamingTag ? (
               <InlineRename
                 value={filter.names[0]}
-                label="Tag name"
+                label={t('browse.tagName')}
                 className="recent__rename browse__tag-name"
                 onCommit={(to) => {
                   const from = filter.names[0] ?? '';
@@ -435,21 +434,23 @@ export function BrowseFilesDialog({
               />
             ) : (
               <>
-                <span className="browse__tag-title">Tag {filter.names[0]}</span>
+                <span className="browse__tag-title">
+                  {t('browse.tagTitle', { tag: filter.names[0] })}
+                </span>
                 <button
                   type="button"
                   className="button button--quiet button--small"
-                  data-tip="Give this tag a different name on every document that has it; a name that is already a tag joins it"
+                  data-tip={t('browse.renameTip')}
                   onClick={() => {
                     setRenamingTag(true);
                   }}
                 >
-                  Rename tag
+                  {t('browse.renameTag')}
                 </button>
                 <button
                   type="button"
                   className="button button--quiet button--small"
-                  data-tip="Delete the tag from every document that has it; no document is removed"
+                  data-tip={t('browse.deleteTip')}
                   onClick={() => {
                     const name = filter.names[0] ?? '';
                     tagActions.onDeleteTag(
@@ -459,7 +460,7 @@ export function BrowseFilesDialog({
                     look(ALL_FILES);
                   }}
                 >
-                  Delete tag
+                  {t('browse.deleteTag')}
                 </button>
               </>
             )}
@@ -467,12 +468,14 @@ export function BrowseFilesDialog({
         )}
         <p className="recent__note" role="status">
           {!narrowed
-            ? count(documents.length)
-            : `${count(shown.length)} of ${documents.length.toLocaleString()}`}
-          {chosen.length > 0 &&
-            `, ${chosen.length.toLocaleString()} of ${shown.length.toLocaleString()} selected`}
+            ? t('browse.count', { count: documents.length })
+            : t('browse.shown', {
+                documents: t('browse.count', { count: shown.length }),
+                total: documents.length,
+              })}
+          {chosen.length > 0 && t('browse.selected', { count: chosen.length, total: shown.length })}
         </p>
-        <div className="browse__select" role="group" aria-label="Select">
+        <div className="browse__select" role="group" aria-label={t('browse.select')}>
           <button
             type="button"
             className="button button--quiet button--small"
@@ -482,46 +485,46 @@ export function BrowseFilesDialog({
             }}
             disabled={shown.length === 0}
           >
-            {allShown ? 'Clear selection' : 'Select all shown'}
+            {allShown ? t('browse.clearSelect') : t('browse.selectShown')}
           </button>
           <button
             type="button"
             className="button button--quiet button--small"
-            data-tip="Tick the rows that are not ticked and untick the ones that are"
+            data-tip={t('browse.invertTip')}
             disabled={shown.length === 0}
             onClick={() => {
               setSelected(invertWithin(order, selected));
             }}
           >
-            Invert selection
+            {t('browse.invert')}
           </button>
           <button
             type="button"
             className="button button--quiet button--small"
-            data-tip="Add the unkept documents shown to the selection"
+            data-tip={t('browse.scratchTip')}
             disabled={unkept.length === 0}
             onClick={() => {
               addAll(unkept);
             }}
           >
-            Select unkept
+            {t('browse.scratch')}
           </button>
           <button
             type="button"
             className="button button--quiet button--small"
-            data-tip={`Add the documents shown that were last updated ${STALE_DAYS.toString()} or more days ago. Storage keeps when a document was last changed, not when it was last opened`}
+            data-tip={t('browse.staleTip', { days: STALE_DAYS })}
             disabled={stale.length === 0}
             onClick={() => {
               addAll(stale);
             }}
           >
-            Select not updated in {STALE_DAYS} days
+            {t('browse.stale', { days: STALE_DAYS })}
           </button>
         </div>
         <div className="browse__list">
           {shown.length === 0 ? (
             <p className="recent__note">
-              {documents.length === 0 ? 'Nothing is stored.' : 'No document matches.'}
+              {documents.length === 0 ? t('browse.empty') : t('browse.noMatch')}
             </p>
           ) : (
             <StoredList
@@ -540,9 +543,7 @@ export function BrowseFilesDialog({
         </div>
         {left > 0 && (
           <p className="recent__note browse__cap">
-            Open selected in tabs opens the first {MAX_OPEN_AT_ONCE} of the{' '}
-            {chosen.length.toLocaleString()} selected, in the order shown. Narrow the selection to
-            open others.
+            {t('browse.cap', { limit: MAX_OPEN_AT_ONCE, count: chosen.length })}
           </p>
         )}
         <div className="dialog__actions browse__actions">
@@ -550,7 +551,7 @@ export function BrowseFilesDialog({
             type="button"
             className="button"
             disabled={chosenScratch.length === 0}
-            data-tip="Keep the selected unkept documents: they stay under Recent files"
+            data-tip={t('browse.keepTip')}
             onClick={() => {
               actions.onKeep?.(chosenScratch.map((d) => d.id));
               select(
@@ -559,13 +560,13 @@ export function BrowseFilesDialog({
               );
             }}
           >
-            Keep selected
+            {t('browse.keep')}
           </button>
           {namingTag ? (
             <InlineRename
               value=""
-              label="New tag name"
-              placeholder="Tag name"
+              label={t('browse.newTagName')}
+              placeholder={t('browse.tagName')}
               className="recent__rename browse__new-tag"
               onCommit={(name) => {
                 const to = resolveTagName(tagNames, name);
@@ -578,7 +579,7 @@ export function BrowseFilesDialog({
           ) : (
             <select
               className="panel__select browse__tag-menu"
-              aria-label="Add tag…"
+              aria-label={t('browse.addTag')}
               disabled={chosen.length === 0}
               value=""
               onChange={(e) => {
@@ -590,19 +591,19 @@ export function BrowseFilesDialog({
               }}
             >
               <option value="" disabled>
-                Add tag…
+                {t('browse.addTag')}
               </option>
               {tagNames.map((name) => (
                 <option key={name} value={`${TAG_PREFIX}${name}`}>
                   {name}
                 </option>
               ))}
-              <option value={TAG_NEW}>New tag…</option>
+              <option value={TAG_NEW}>{t('browse.newTag')}</option>
             </select>
           )}
           <select
             className="panel__select browse__tag-menu"
-            aria-label="Remove tag…"
+            aria-label={t('browse.removeTag')}
             disabled={chosenTags.length === 0}
             value=""
             onChange={(e) => {
@@ -612,7 +613,7 @@ export function BrowseFilesDialog({
             }}
           >
             <option value="" disabled>
-              Remove tag…
+              {t('browse.removeTag')}
             </option>
             {chosenTags.map((t) => (
               <option key={t.name} value={`${TAG_PREFIX}${t.name}`}>
@@ -624,12 +625,12 @@ export function BrowseFilesDialog({
             type="button"
             className="button"
             disabled={chosen.length === 0}
-            data-tip="Download the selected documents as one ZIP of GenBank files"
+            data-tip={t('browse.zipTip')}
             onClick={() => {
               selectionActions.onDownloadZip(chosen);
             }}
           >
-            Download as ZIP
+            {t('browse.zip')}
           </button>
           <button
             type="button"
@@ -637,16 +638,14 @@ export function BrowseFilesDialog({
             disabled={chosen.length === 0}
             data-tip={
               left > 0
-                ? `Opens the first ${MAX_OPEN_AT_ONCE.toString()} of the ${chosen.length.toLocaleString()} selected, in the order shown; narrow the selection to open others`
-                : 'Open the selected documents, each in a tab'
+                ? t('browse.openFirstTip', { limit: MAX_OPEN_AT_ONCE, count: chosen.length })
+                : t('browse.openTip')
             }
             onClick={() => {
               selectionActions.onOpenMany(toOpen);
             }}
           >
-            {left > 0
-              ? `Open first ${MAX_OPEN_AT_ONCE.toString()} in tabs`
-              : 'Open selected in tabs'}
+            {left > 0 ? t('browse.openFirst', { limit: MAX_OPEN_AT_ONCE }) : t('browse.open')}
           </button>
           <button
             type="button"
@@ -657,10 +656,10 @@ export function BrowseFilesDialog({
               setSelected(new Set());
             }}
           >
-            Remove selected
+            {t('browse.remove')}
           </button>
           <button type="button" className="button button--primary" onClick={onClose}>
-            Close
+            {t('browse.close')}
           </button>
         </div>
       </div>

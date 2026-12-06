@@ -1,6 +1,8 @@
+import { hostLabel } from './enzymeRows';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { type SeqDocument, describeHost } from '@/core';
+import { type SeqDocument } from '@/core';
 
 import { type EnzymePage, openEnzymeWorkspace, takeEnzymeFocusRequest } from '../enzymeWorkspace';
 import { useEditorState } from '../state/useEditorStore';
@@ -27,6 +29,7 @@ const MAX_MATCHES = 12;
  * one `useEnzymeList`, so the ticks and the filter are the same in both.
  */
 export function EnzymePanel({ doc }: Props) {
+  const { t } = useTranslation('digest');
   const { documentId, shownEnzymes } = useEditorState();
   const gel = useGelOptions();
   const list = useEnzymeList(doc);
@@ -81,12 +84,12 @@ export function EnzymePanel({ doc }: Props) {
       <div className="panel__controls">
         <div className="panel__form">
           <label>
-            <span>Filter</span>
+            <span>{t('filter')}</span>
             <input
               className="panel__search"
               type="search"
-              placeholder="Enzyme or site"
-              aria-label="Filter enzymes"
+              placeholder={t('searchHint')}
+              aria-label={t('filterEnzymes')}
               value={filter}
               onChange={(e) => {
                 setFilter(e.target.value);
@@ -97,11 +100,17 @@ export function EnzymePanel({ doc }: Props) {
       </div>
       <p className="panel__note" role="status">
         {ready
-          ? `${groups.length.toLocaleString()} enzymes: ${counts.once.toLocaleString()} cut once, ${counts.several.toLocaleString()} more than once, ${counts.none.toLocaleString()} not at all. ${shownEnzymes.size.toLocaleString()} ticked.`
-          : 'Scanning for restriction sites…'}
+          ? t('sidebarCounts', {
+              total: groups.length.toLocaleString(),
+              once: counts.once.toLocaleString(),
+              several: counts.several.toLocaleString(),
+              none: counts.none.toLocaleString(),
+              ticked: shownEnzymes.size.toLocaleString(),
+            })
+          : t('scanning')}
         {ready &&
           blocked > 0 &&
-          ` ${blocked.toLocaleString()} ticked ${blocked === 1 ? 'site' : 'sites'} blocked by Dam/Dcm (grown in ${describeHost(doc.methylation)}).`}
+          t('sidebarBlocked', { count: blocked, host: hostLabel(doc.methylation, t) })}
       </p>
       <EnzymeNotes list={list} />
       {ready && capped.length > 0 && (
@@ -112,19 +121,19 @@ export function EnzymePanel({ doc }: Props) {
         </ul>
       )}
       {ready && needle !== '' && shown.length === 0 && (
-        <p className="panel__note">No enzyme matches that.</p>
+        <p className="panel__note">{t('noMatch')}</p>
       )}
       {ready && shown.length > capped.length && (
         <p className="panel__note">
           <button
             type="button"
             className="link"
-            data-tip="The whole list, on a page of its own: the Enzyme workspace"
+            data-tip={t('fullListTip')}
             onClick={() => {
               open('enzymes');
             }}
           >
-            and {(shown.length - capped.length).toLocaleString()} more ›
+            {t('andMore', { count: shown.length - capped.length })} ›
           </button>
         </p>
       )}
@@ -137,7 +146,7 @@ export function EnzymePanel({ doc }: Props) {
               editorStore.setShownEnzymes([]);
             }}
           >
-            Hide all
+            {t('hideAll')}
           </button>
         </div>
       )}
@@ -149,16 +158,16 @@ export function EnzymePanel({ doc }: Props) {
           className={`panel__note${ticked.misleading ? ' panel__note--warn' : ''}`}
           data-testid="gel-reading"
         >
-          {gelSentence(ticked, gel)}{' '}
+          {gelSentence(ticked, gel, t)}{' '}
           <button
             type="button"
             className="link"
-            data-tip="The fragments and the gel, on the Digest page of the Enzyme workspace"
+            data-tip={t('digestTip')}
             onClick={() => {
               open('digest');
             }}
           >
-            Digest ›
+            {t('openDigest')}
           </button>
         </p>
       )}
@@ -168,23 +177,23 @@ export function EnzymePanel({ doc }: Props) {
           id={MORE_BUTTON_ID}
           ref={more}
           className="link panel__door"
-          data-tip="The enzyme list on a page of its own, the digest, the double digests, and the table in use: the Enzyme workspace"
+          data-tip={t('workspaceTip')}
           onClick={() => {
             open();
           }}
         >
-          Open Enzyme workspace ›
+          {t('openWorkspace')}
         </button>
         {pairable.length >= 2 && (
           <button
             type="button"
             className="link panel__door"
-            data-tip="The pairs of enzymes whose fragments are furthest apart on a gel"
+            data-tip={t('doubleTip')}
             onClick={() => {
               open('pairs');
             }}
           >
-            Double digests ›
+            {t('openDouble')}
           </button>
         )}
       </div>

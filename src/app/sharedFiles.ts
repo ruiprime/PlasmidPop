@@ -75,7 +75,7 @@ export async function openSharedFiles(
 ): Promise<number> {
   const failed = 'The shared file could not be received. Try opening it with File ▸ Open instead.';
   if (marker === 'failed' || storage === null) {
-    editorStore.failOpen(failed);
+    editorStore.failOpen(failed, null, { key: 'error.shareFailed' });
     return 0;
   }
   let files: File[];
@@ -91,7 +91,7 @@ export async function openSharedFiles(
       files.push(new File([await response.blob()], nameOf(response, i)));
     }
   } catch {
-    editorStore.failOpen(failed);
+    editorStore.failOpen(failed, null, { key: 'error.shareFailed' });
     return 0;
   } finally {
     // Opened or not, the stash has had its one chance: a file left in it
@@ -99,7 +99,11 @@ export async function openSharedFiles(
     await storage.delete(SHARE_TARGET_CACHE).catch(() => false);
   }
   if (files.length === 0) {
-    editorStore.failOpen('Nothing arrived with the share. Try opening the file with File ▸ Open.');
+    editorStore.failOpen(
+      'Nothing arrived with the share. Try opening the file with File ▸ Open.',
+      null,
+      { key: 'error.shareEmpty' },
+    );
     return 0;
   }
   analytics.track('phone', 'share-target-open');

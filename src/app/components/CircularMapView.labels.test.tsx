@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
+import i18n from '@/i18n';
+import { renderCircularMap as draw } from '@/view/circular/renderCircular';
+import { SvgContext } from '@/view/svg/svgContext';
 import { SeqDocument, createFeature } from '@/core';
 import type * as circular from '@/view/circular';
 import type { renderCircularMap } from '@/view/circular';
@@ -77,6 +80,32 @@ const last = (): Parameters<typeof renderCircularMap>[1] | undefined => rendered
 describe('CircularMapView labels on a touch screen (#42)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('redraws the open map and its controls in the chosen language', async () => {
+    const canvas = await setup();
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('zh-CN');
+      });
+      expect(canvas).toHaveAccessibleName('circle 图谱');
+      expect(screen.getByRole('button', { name: '放大' })).toBeEnabled();
+      await waitFor(() => {
+        expect(last()?.locale).toBe('zh-CN');
+      });
+
+      const frame = last();
+      if (!frame) throw new Error('no map frame');
+      const drawing = new SvgContext(frame.width, frame.height);
+      draw(drawing, frame);
+      expect(drawing.toSvg()).toContain('4,000 bp 环状');
+      expect(drawing.toSvg()).toContain('thing');
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
+    expect(canvas).toHaveAccessibleName('Map of circle');
   });
 
   it('lights a tapped feature label and its leader, as a tap on the feature does', async () => {

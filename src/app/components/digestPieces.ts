@@ -197,9 +197,12 @@ export function useDigestPieces(
 const MAX_NAMED = 4;
 
 /** The enzymes a digest used, as many as fit a line: the first few, then how many more. */
-export function namedEnzymes(names: readonly string[]): string {
+export function namedEnzymes(
+  names: readonly string[],
+  more = (names: string, count: number) => `${names} and ${count.toLocaleString()} more`,
+): string {
   const shown = names.slice(0, MAX_NAMED);
   return names.length > MAX_NAMED
-    ? `${shown.join(', ')} and ${(names.length - MAX_NAMED).toLocaleString()} more`
+    ? more(shown.join(', '), names.length - MAX_NAMED)
     : shown.join(', ');
 }

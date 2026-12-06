@@ -1,24 +1,21 @@
 # Viewing and selecting
 
-The toolbar's view switcher shows the **Sequence** view, the **Map**, or
-**Both** side by side. In a window narrower than 900 px the three buttons are
-one **View** menu button instead, which shows the current view's drawing
-(lines of text, a ring, or the two side by side); click it to choose from
-**Sequence**, **Map** and **Both**, the current one ticked. `Alt+V` steps
-through the three the same way at every width. A phone has its own Map,
-Sequence and Details tabs instead. The two views share one selection: whatever you select
-in one is highlighted in the other and reported in the status bar as
+In the edit bar below the document tabs, the buttons after **Make linear**
+or **Make circular** show the **Sequence**, the **Map**, or **Both** together.
+**Cut sites** (`Alt+R`) follows the view buttons and controls the site labels
+in both panes. In a narrow desktop window the **View** menu groups the three
+views and marks the current one with a tick. `Alt+V` cycles through them.
+A phone has its own Map, Sequence and Details tabs. Selecting a range in
+either view highlights it in both and reports it in the status bar as
 `N bp selected, from to to, GC p %` (1-based, inclusive). A selection through the
 origin of a circle ends at a small number (`591 to 20` on a 600 bp plasmid),
 and every panel that names a range writes it the same way.
 
-The switcher, the **Complement** (`Alt+C`), **Translations** (`Alt+T`) and
-**Cut sites** (`Alt+R`) toggles next to it, the **Format** menu's choices (the
-GC track and its window among them), the **Edits** baseline and the
-sizes of the panes are remembered in the browser, so the views come back the
-way you left them the next time you open PlasmidPop. They are settings of the
-app, not of a document: they do not change with the file you open and are not
-written into a saved file.
+At the top of the sequence pane, **Complement** (`Alt+C`) shows the
+complementary strand and **Translations** (`Alt+T`) shows amino acids for
+CDS features. The browser remembers these switches, the view, **Cut sites**,
+the **Format** settings, the **Edits** baseline and the pane sizes across
+documents and sessions.
 
 ## Sizing the panes
 
@@ -43,20 +40,10 @@ below, so it is never squeezed to a sliver.
   not imposed on the other one. On a window narrower still the sidebar moves
   under the editor, and its top edge is a handle too; its height is kept
   apart from its width beside the editor.
-- On a narrow window, and on a short one such as a phone turned on its side,
-  the **Complement**, **Translations** and **Cut sites** toggles are not in
-  the toolbar: they are the first three items of the **Format** menu, under
-  **Show**, and `Alt+C`, `Alt+T` and `Alt+R` work as before. On the short
-  window the rest of the toolbar is drawn tighter, with the size and shape
-  under the name, so it keeps to one row and leaves the height to the views.
 - On a window up to about 1160 px wide the **File**, **Format** and **Edits**
-  buttons and the three toggles show a small drawing instead of their
-  words, and the logo is its mark without the lettering, with the name and
-  the size stacked. The name and the size are cut short with an ellipsis
-  before anything else moves, at every width, so the buttons and the `?`
-  stay on the first row down to about 780 px, and where they must drop to a
-  second row the `?` goes with them. Hover a button to see its name; hover
-  the document name to see it in full.
+  buttons show icons, the logo shows its mark, and the size appears under the
+  document name. Hover a button to see its name or hover a shortened document
+  name to see it in full.
 - **Format ▸ Reset the layout** puts the map, the sequence and the sidebar
   back to the sizes they started at, and opens the sidebar if it is closed.
 
@@ -90,16 +77,14 @@ message arrived.
   history) are for making things and are not offered on a phone.
 - The toolbar keeps the name, the size and shape of the molecule and the
   **File** menu, so a document can still be downloaded or sent on as a link.
-  The view switcher, the toggles, **Format**, **Edits** and **History** are
-  not there.
 - **Tap a feature** on the map to select it. Its name comes back if the ring
   had no room for it and stays until you tap somewhere else, which is what
   hovering does with a mouse. Tapping a feature's name does the same, with
-  the name and its leader drawn out. **Pinch** to zoom and **drag** to pan.
+  the name and its leader drawn out. **Pinch** to zoom. Drag empty space
+  with one finger to pan the enlarged map.
 - In the sequence a finger **scrolls**. A **tap** on a feature bar selects the
-  feature, a tap on the bases puts the caret there. The bases are shown alone:
-  the Complement and Translations toggles are not applied, since each one adds
-  a line to every row.
+  feature, and a tap on the bases puts the caret there. Use **Complement**
+  and **Translations** above the sequence to choose which lines to show.
 - To copy a stretch of sequence, **press and hold** on its first base for
   half a second, until that base is selected, then **drag** to its last one
   without lifting; holding near the top or bottom edge scrolls on. When you
@@ -138,7 +123,7 @@ Bases are laid out in rows that fill the available width — or a width you
 fix in the **Format** menu, below — with a ruler above each row giving the
 position of its first base. Below each row:
 
-- the **complement** strand, when **Complement** is on in the toolbar;
+- the **complement** strand, when **Complement** is on above the sequence;
 - for a document whose molecule type is RNA (a `.rna` file, or a GenBank record
   with RNA on its LOCUS line), both strands are drawn with **U** where the
   stored sequence has T, and the complement of A is U. This is only how the
@@ -160,7 +145,7 @@ position of its first base. Below each row:
   several pieces (`join(...)`) has a dashed mark at each end of each gap
   and a chip naming the gap; see [Features in pieces](#features-in-pieces);
 - **cut sites** of the enzymes ticked in the Enzymes tab, as marks with the
-  enzyme name, unless **Cut sites** is off in the toolbar (see
+  enzyme name, unless **Cut sites** is off in the edit bar (see
   [Restriction enzymes](07-enzymes.md));
 - the **GC content** track, when **Format ▸ GC content track** (`Alt+G`) is
   on: a line of the GC fraction under the strands, one point per base, with
@@ -379,7 +364,7 @@ variants one row, in the same way (see
 more lanes than the map has room for, the lanes are drawn narrower, down
 to 6 px, before the circle is allowed to grow past the pane. Cut sites of the ticked
 enzymes are labelled on the same ring, unless **Cut sites** is off in the
-toolbar. The centre shows the name and length when they fit whole; on a
+edit bar. The centre shows the name and length when they fit whole; on a
 narrow map the name is set smaller, and past that it is left out rather than
 squeezed or cut short, since the toolbar has it. Under the name the length
 reads "5,432 bp circular" or "5,432 bp linear", dropping the topology on a map
@@ -419,9 +404,9 @@ backbone in through the lanes, so they are not lost under a feature.
 - Use **−**, **+** or the zoom slider to move from the whole circle to a
   close-up of the arc. Scroll in the close-up to follow the sequence around
   the ring. **Sel** fits the selected bases and **Fit** shows the whole map.
-- **Double-click** empty space to zoom in one step, or **pinch** on a touch
-  screen to zoom about your fingers. When zoomed in, **drag** empty space
-  (or drag with the middle button) to pan.
+- **Double-click** empty space to zoom in one step. On a touch screen,
+  **pinch** to zoom about your fingers, or drag empty space with one finger
+  to pan a zoomed map.
 - A selection too short to see as an arc — a few bases of a plasmid, say — is
   drawn a little wider than it is and marked with a line running from the
   backbone in towards the centre, so it can still be found. Zoom in to see

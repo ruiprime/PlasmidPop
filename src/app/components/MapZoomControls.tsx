@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /** One zoom step of the toolbar buttons and of a double-click, shared by both maps. */
 export const MAP_ZOOM_STEP = 1.6;
@@ -47,6 +48,7 @@ export function MapZoomControls({
   onFit,
   zoomToSelection,
 }: Props) {
+  const { t } = useTranslation('map');
   const zoomed = zoom > 1;
   const zoomText = `${zoom < 10 ? zoom.toFixed(1) : Math.round(zoom).toString()}×`;
   // Equal slider distances multiply the scale equally, even on very long maps.
@@ -58,10 +60,10 @@ export function MapZoomControls({
   const rotationStep = Math.PI / 12 / zoom;
 
   return (
-    <div className="map-view__controls" role="toolbar" aria-label="Map navigation">
-      <div className="map-view__slider-group" role="group" aria-label="Zoom">
+    <div className="map-view__controls" role="toolbar" aria-label={t('navigation')}>
+      <div className="map-view__slider-group" role="group" aria-label={t('zoom')}>
         <StepButton
-          label="Zoom out"
+          label={t('zoomOut')}
           symbol="−"
           disabled={!zoomed}
           onClick={() => {
@@ -71,9 +73,9 @@ export function MapZoomControls({
         <input
           type="range"
           className="map-view__slider"
-          aria-label="Zoom level"
+          aria-label={t('zoomLevel')}
           aria-valuetext={zoomText}
-          data-tip={`Zoom ${zoomText}`}
+          data-tip={t('zoomValue', { value: zoomText })}
           min={0}
           max={100}
           step={1}
@@ -85,7 +87,7 @@ export function MapZoomControls({
           }}
         />
         <StepButton
-          label="Zoom in"
+          label={t('zoomIn')}
           symbol="+"
           disabled={zoom >= maxZoom}
           onClick={() => {
@@ -93,9 +95,9 @@ export function MapZoomControls({
           }}
         />
       </div>
-      <div className="map-view__slider-group" role="group" aria-label="Rotation">
+      <div className="map-view__slider-group" role="group" aria-label={t('rotation')}>
         <StepButton
-          label="Rotate left"
+          label={t('rotateLeft')}
           symbol="←"
           onClick={() => {
             rotation.onChange(rotation.radians - rotationStep);
@@ -104,9 +106,9 @@ export function MapZoomControls({
         <input
           type="range"
           className="map-view__slider"
-          aria-label="Map rotation"
+          aria-label={t('mapRotation')}
           aria-valuetext={`${rotationStop}°`}
-          data-tip={`Rotation ${rotationStop}° (scroll the map to rotate)`}
+          data-tip={t('rotationValue', { degrees: rotationStop })}
           min={0}
           max={359}
           step={1}
@@ -117,7 +119,7 @@ export function MapZoomControls({
           }}
         />
         <StepButton
-          label="Rotate right"
+          label={t('rotateRight')}
           symbol="→"
           onClick={() => {
             rotation.onChange(rotation.radians + rotationStep);
@@ -134,23 +136,23 @@ export function MapZoomControls({
           <button
             type="button"
             className="button button--quiet map-view__control"
-            data-tip="Zoom to the selected bases"
-            aria-label="Zoom to selection"
+            data-tip={t('zoomToBases')}
+            aria-label={t('zoomToSelection')}
             disabled={zoomToSelection.disabled}
             onClick={zoomToSelection.onClick}
           >
-            Sel
+            {t('selection')}
           </button>
         )}
         <button
           type="button"
           className="button button--quiet map-view__control"
-          data-tip="Show the whole map"
-          aria-label="Show the whole map"
+          data-tip={t('showWholeMap')}
+          aria-label={t('showWholeMap')}
           disabled={!zoomed}
           onClick={onFit}
         >
-          Fit
+          {t('fit')}
         </button>
       </div>
     </div>

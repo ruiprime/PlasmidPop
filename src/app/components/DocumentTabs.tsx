@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 
 import { type TabCloseAction, type TabInfo, dirtyAmong, tabsToClose } from '../tabClose';
@@ -18,6 +19,7 @@ import { useMenu } from './useMenu';
  * tabs at once (#490).
  */
 export function DocumentTabs() {
+  const { t } = useTranslation('common');
   const { documents, documentId, front, shelf, shelfUndo } = useEditorState();
   const phone = useMediaQuery(PHONE_QUERY);
   // The count pulses when a part arrives, so an Add in the sidebar shows
@@ -56,19 +58,19 @@ export function DocumentTabs() {
   if (phone && documents.length === 0) return null;
   return (
     <nav className="doctabs">
-      <div className="doctabs__list" role="tablist" aria-label="Open documents">
+      <div className="doctabs__list" role="tablist" aria-label={t('openDocuments')}>
         <div className={tabClass(front === 'files')}>
           <button
             type="button"
             role="tab"
             className="doctabs__name"
             aria-selected={front === 'files'}
-            data-tip="The files stored in this browser"
+            data-tip={t('storedTip')}
             onClick={() => {
               editorStore.showFiles();
             }}
           >
-            Files
+            {t('files')}
           </button>
         </div>
         {!phone && (
@@ -78,17 +80,17 @@ export function DocumentTabs() {
               role="tab"
               className="doctabs__name"
               aria-selected={front === 'bench'}
-              data-tip="The Cloning Bench: the shelf, and reactions that join parts from any tab"
+              data-tip={t('benchTip')}
               onClick={() => {
                 editorStore.showBench('tab');
               }}
             >
-              Bench
+              {t('bench')}
               {shelf.length > 0 && (
                 <span
                   key={pulse}
                   className={`doctabs__count${pulse > 0 ? ' doctabs__count--pulse' : ''}`}
-                  aria-label={`, ${String(shelf.length)} ${shelf.length === 1 ? 'part' : 'parts'} on the shelf`}
+                  aria-label={t('shelfParts', { count: shelf.length })}
                 >
                   {shelf.length}
                 </span>
@@ -127,8 +129,8 @@ export function DocumentTabs() {
       <button
         type="button"
         className="doctabs__new"
-        data-tip="Start an empty sequence in a new tab"
-        aria-label="New sequence"
+        data-tip={t('newSeqTip')}
+        aria-label={t('newSeq')}
         onClick={() => {
           editorStore.requestNewDocument();
         }}
@@ -227,13 +229,14 @@ function CloseMenu({
   readonly onChoose: (action: TabCloseAction, target: string | null) => void;
 }) {
   const { open, toggle, close, ref } = useMenu();
+  const { t } = useTranslation('common');
   return (
     <div className="menu doctabs__more" ref={ref}>
       <button
         type="button"
         className="doctabs__new"
-        data-tip="Close several tabs at once"
-        aria-label="Close several tabs"
+        data-tip={t('closeGroupTip')}
+        aria-label={t('closeGroup')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
@@ -241,7 +244,7 @@ function CloseMenu({
         ▾
       </button>
       {open && (
-        <div className="menu__list doctabs__menu" role="menu" aria-label="Close several tabs">
+        <div className="menu__list doctabs__menu" role="menu" aria-label={t('closeGroup')}>
           <CloseItems
             infos={infos}
             target={target}
@@ -387,6 +390,7 @@ function DocumentTab({
   onMenu,
 }: TabProps) {
   const name = state.history.present.name;
+  const { t } = useTranslation('common');
   const dirty = isDirty(state);
   const isTab = (e: DragEvent): boolean => e.dataTransfer.types.includes(TAB_TYPE);
   return (
@@ -434,7 +438,7 @@ function DocumentTab({
       >
         {name}
         {dirty && (
-          <span className="doctabs__dirty" data-tip="Changed since the last download">
+          <span className="doctabs__dirty" data-tip={t('dirty')}>
             {' '}
             •
           </span>
@@ -443,8 +447,8 @@ function DocumentTab({
       <button
         type="button"
         className="doctabs__close"
-        aria-label={`Close ${name}`}
-        data-tip="Close this tab (the document stays stored in this browser)"
+        aria-label={t('closeTab', { name })}
+        data-tip={t('closeTabTip')}
         onClick={() => {
           editorStore.closeDocument(state.documentId);
         }}

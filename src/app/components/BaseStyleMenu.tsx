@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef } from 'react';
 
 import {
@@ -159,6 +160,7 @@ interface Props {
  * the menu stays open so several can be tried in turn.
  */
 export function BaseStyleMenu({ doc, selection, opens = 'down', shortcut = true }: Props) {
+  const { t } = useTranslation('common');
   const hasRange = selection !== null && !isEmptyRange(selection);
   const { open, toggle, close, ref } = useMenu();
   useEffect(() => {
@@ -202,7 +204,7 @@ export function BaseStyleMenu({ doc, selection, opens = 'down', shortcut = true 
         aria-expanded={open}
         onClick={toggle}
       >
-        Style <span className="button__caret">▾</span>
+        {t('style')} <span className="button__caret">▾</span>
       </button>
       {open && hasRange && (
         <div

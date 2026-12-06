@@ -54,7 +54,7 @@ The digest uses the enzymes **ticked in the Enzymes tab**, less any site
 the document's own methylation blocks (see
 [Where the DNA was grown](07-enzymes.md#where-the-dna-was-grown)). Tick the enzymes
 you would put in the tube, then come back. It follows the ticks alone: the
-toolbar's **Cut sites** toggle only hides the sites drawn in the views, so a
+edit bar's **Cut sites** toggle only hides the sites drawn in the views, so a
 decluttered map still digests with everything ticked. One status line says
 what was cut and what it gave, such as **EcoRI, BamHI: 3 fragments, largest
 first.**, and the fragments are listed under it, largest first. Past four
@@ -315,9 +315,10 @@ columns:
   on it. Hover a feature or a cut site to bring back a label the ring had no
   room for. Scroll over the map to rotate it. The toolbar above it provides
   sliders for zoom and rotation, **+**/**−** zoom steps and **Fit** for
-  the whole circle. Drag a zoomed map to pan it or double-click a feature
-  to fit it. There is nothing to select
-  until you **Assemble** and the product opens as a document.
+  the whole circle. Double-click a feature to fit it. On a touch screen,
+  pinch to zoom or drag anywhere with one finger to pan the zoomed map.
+  After you **Assemble**, the product opens as a document and its features
+  can be selected.
 
   Under the map is **Check by digest**: the product cut with one enzyme,
   beside the **wrong clones** the reaction may give, each cut with the same

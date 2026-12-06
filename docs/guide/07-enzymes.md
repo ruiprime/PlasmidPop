@@ -276,7 +276,7 @@ its own.
 
 ## Hiding the cut sites without losing the choice
 
-**Cut sites** in the toolbar, next to Complement and Translations, hides
+**Cut sites** in the edit bar, next to the view switcher, hides
 every drawn cut site at once — useful when a map with a dozen labels is too
 busy to read. The ticks stay exactly as they are, so switching it back on
 restores the same set; no need to untick and re-tick a carefully chosen list.

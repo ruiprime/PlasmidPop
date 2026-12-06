@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useRef, useState } from 'react';
 import { pickerAccept } from '../pickerAccept';
 
@@ -23,19 +24,20 @@ const LISTED = 50;
  * nothing; opened it reads the browser's store.
  */
 export function MyPartsSection() {
+  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   return (
-    <section className="my-parts" aria-label="My parts">
+    <section className="my-parts" aria-label={t('parts')}>
       <button
         type="button"
         className="button button--quiet button--small my-parts__toggle"
         aria-expanded={open}
-        data-tip="Parts of your own (promoters, tags, landing pads) for Detect features to look for"
+        data-tip={t('partsTip')}
         onClick={() => {
           setOpen(!open);
         }}
       >
-        My parts {open ? '▾' : '▸'}
+        {t('parts')} {open ? '▾' : '▸'}
       </button>
       {open && <MyPartsBody />}
     </section>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import {
@@ -22,18 +23,19 @@ interface Props {
 
 /** The button in the Features tab's header that starts a search. */
 export function DetectFeaturesButton({ documentId, doc }: Props) {
+  const { t } = useTranslation('common');
   const state = useDetection(documentId);
   return (
     <button
       type="button"
       className="button button--quiet button--small features__detect"
       disabled={doc.length === 0 || state?.status === 'running'}
-      data-tip="Look for common parts (origins, resistance genes, promoters, terminators, tags, primer sites, fluorescent proteins) in this sequence"
+      data-tip={t('detectTip')}
       onClick={() => {
         void detectionStore.run(documentId, doc);
       }}
     >
-      Detect features
+      {t('detect')}
     </button>
   );
 }

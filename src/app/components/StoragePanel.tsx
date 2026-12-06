@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 
 import {
@@ -22,8 +23,8 @@ interface Props {
   readonly onChanged: () => void;
 }
 
-function whenText(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, {
+function whenText(at: number, language: string): string {
+  return new Date(at).toLocaleDateString(language, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -66,6 +67,7 @@ function installed(): boolean {
  * sent anywhere.
  */
 export function StoragePanel({ documents, onChanged }: Props) {
+  const { t, i18n } = useTranslation('files');
   const { backupNotice } = useEditorState();
   const persisted = usePersisted(backupNotice);
   const status: BackupStatus = backupStatus(
@@ -77,39 +79,28 @@ export function StoragePanel({ documents, onChanged }: Props) {
     standalone: installed(),
   });
   return (
-    <section className="recent storage-status" aria-label="Storage and backup">
-      <h2 className="recent__title">Storage and backup</h2>
+    <section className="recent storage-status" aria-label={t('storage.heading')}>
+      <h2 className="recent__title">{t('storage.heading')}</h2>
       <BackupNotice />
       <ul className="storage-status__list">
         <li>
-          {status.documents === 0
-            ? 'No documents are stored in this browser.'
-            : `${status.documents.toLocaleString()} ${status.documents === 1 ? 'document is' : 'documents are'} stored in this browser.`}{' '}
-          {persistenceSentence(persisted, webkit)}
+          {t('storage.documents', { count: status.documents })}{' '}
+          {persistenceSentence(persisted, webkit, {
+            kept: t('storage.persistent'),
+            mayClear: t('storage.mayClear'),
+          })}
         </li>
         <li>
           {status.lastBackupAt === null
-            ? 'Never backed up.'
-            : `Last backup: ${whenText(status.lastBackupAt)}.`}
+            ? t('storage.never')
+            : t('storage.last', { date: whenText(status.lastBackupAt, i18n.language) })}
           {status.documents > 0 &&
             status.unbackedUp > 0 &&
             status.lastBackupAt !== null &&
-            ` ${status.unbackedUp.toLocaleString()} changed since.`}
+            t('storage.changed', { count: status.unbackedUp })}
         </li>
-        {status.nudge && (
-          <li role="alert">
-            Changes from more than {BACKUP_NUDGE_DAYS} days ago are not in any backup. Back up now,
-            so a cleared browser does not take them.
-          </li>
-        )}
-        {webkit && (
-          <li role="alert">
-            This browser may drop the documents of a site you have not visited for seven days,
-            unless the app is added to the home screen (or the Dock). On an iPhone or iPad the
-            installed app has its own, empty storage: use Back up all documents here first, then
-            Restore from backup in the installed app.
-          </li>
-        )}
+        {status.nudge && <li role="alert">{t('storage.nudge', { days: BACKUP_NUDGE_DAYS })}</li>}
+        {webkit && <li role="alert">{t('storage.webkit')}</li>}
       </ul>
       <div className="storage-status__actions">
         <button
@@ -119,7 +110,7 @@ export function StoragePanel({ documents, onChanged }: Props) {
             void backUpAll().then(onChanged);
           }}
         >
-          Back up all documents…
+          {t('menu.backup')}
         </button>
         <button
           type="button"
@@ -128,7 +119,7 @@ export function StoragePanel({ documents, onChanged }: Props) {
             void pickBackupAndRestore().then(onChanged);
           }}
         >
-          Restore from backup…
+          {t('menu.restore')}
         </button>
         <button
           type="button"
@@ -137,7 +128,7 @@ export function StoragePanel({ documents, onChanged }: Props) {
             openGuide('02-files#local-storage-and-recent-files');
           }}
         >
-          What this means
+          {t('storage.about')}
         </button>
       </div>
     </section>

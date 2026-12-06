@@ -422,8 +422,15 @@ export function mayBeDroppedAfterAWeek(env: {
  * (Safari, not installed) a granted `persisted()` does not exempt the site
  * from it, so the promise is not stated there and the warning speaks.
  */
-export function persistenceSentence(persisted: boolean | null, capApplies: boolean): string {
-  if (persisted === true) return capApplies ? '' : 'The browser has agreed to keep them.';
-  if (persisted === false) return 'The browser may clear them when disk space runs low.';
+export function persistenceSentence(
+  persisted: boolean | null,
+  capApplies: boolean,
+  labels = {
+    kept: 'The browser has agreed to keep them.',
+    mayClear: 'The browser may clear them when disk space runs low.',
+  },
+): string {
+  if (persisted === true) return capApplies ? '' : labels.kept;
+  if (persisted === false) return labels.mayClear;
   return '';
 }

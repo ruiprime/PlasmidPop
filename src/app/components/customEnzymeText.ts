@@ -1,12 +1,14 @@
+import i18n from '@/i18n';
+import type { DigestT } from './gelText';
 import { type Enzyme, overhangKind, overhangLength } from '@/core';
 
 /** Where a cut falls, in words, counting bases from the 5' end of the top strand's site. */
-function where(cut: number, n: number): string {
-  if (cut < 0) return `${-cut} nt before the site`;
-  if (cut > n) return `${cut - n} nt past the site`;
-  if (cut === 0) return 'before the first base';
-  if (cut === n) return 'after the last base';
-  return `after base ${cut}`;
+function where(cut: number, n: number, t: DigestT): string {
+  if (cut < 0) return t('beforeSite', { n: -cut });
+  if (cut > n) return t('pastSite', { n: cut - n });
+  if (cut === 0) return t('beforeFirst');
+  if (cut === n) return t('afterLast');
+  return t('afterBase', { n: cut });
 }
 
 /** The enzyme written back in notation, as the dialog read it. */
@@ -31,26 +33,29 @@ export function notationOf(e: Enzyme): string {
 }
 
 /** What the enzyme does to a piece of DNA, as lines for the dialog's preview. */
-export function describeEnzyme(e: Enzyme): string[] {
+export function describeEnzyme(e: Enzyme, t: DigestT = i18n.getFixedT(null, 'digest')): string[] {
   const n = e.site.length;
   const lines = [
-    `Site ${e.site}, ${e.palindromic ? 'palindromic: it reads the same on both strands, so one site is one cut.' : 'not palindromic: it is found on either strand, and cuts the other way round on the reverse one.'}`,
-    `Top strand cut: ${where(e.cutTop, n)}.`,
-    `Bottom strand cut: ${where(e.cutBottom, n)}.`,
+    t(e.palindromic ? 'palindrome' : 'notPalindrome', { site: e.site }),
+    t('topBreak', { position: where(e.cutTop, n, t) }),
+    t('bottomBreak', { position: where(e.cutBottom, n, t) }),
   ];
   const kind = overhangKind(e);
   if (e.secondCut !== undefined) {
     lines.push(
-      `Cuts on both sides of the site; the other cut is top ${where(e.secondCut.cutTop, n)}, bottom ${where(e.secondCut.cutBottom, n)}.`,
+      t('otherBreak', {
+        top: where(e.secondCut.cutTop, n, t),
+        bottom: where(e.secondCut.cutBottom, n, t),
+      }),
     );
   }
-  if (kind === 'blunt') lines.push('Leaves blunt ends.');
+  if (kind === 'blunt') lines.push(t('bluntResult'));
   else {
     const inside = Math.min(e.cutTop, e.cutBottom) >= 0 && Math.max(e.cutTop, e.cutBottom) <= n;
     const bases = inside
       ? ` (${e.site.slice(Math.min(e.cutTop, e.cutBottom), Math.max(e.cutTop, e.cutBottom))})`
       : '';
-    lines.push(`Leaves a ${overhangLength(e)}-nt ${kind} overhang${bases}.`);
+    lines.push(t('overhangResult', { length: overhangLength(e), kind, bases }));
   }
   return lines;
 }

@@ -1,13 +1,8 @@
+import { hostLabel } from './enzymeRows';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useState } from 'react';
 
-import {
-  type FragmentEnd,
-  type PartialFragment,
-  type SeqDocument,
-  describeEnd,
-  describeHost,
-  formatSpan,
-} from '@/core';
+import { type FragmentEnd, type PartialFragment, type SeqDocument, formatSpan } from '@/core';
 
 import { copiesOnShelf } from '../shelfPieces';
 import { editorStore } from '../state/editorStore';
@@ -29,10 +24,16 @@ const FEATURES_SHOWN = 3;
 
 /** One end of a piece: the enzyme that cut it, the overhang it left, and what that is. */
 function EndCell({ end }: { readonly end: FragmentEnd }) {
-  const shape = end.kind === 'blunt' ? 'blunt' : end.kind === "5'" ? '5′' : '3′';
+  const { t } = useTranslation('digest');
+  const shape = end.kind === 'blunt' ? t('blunt') : end.kind === "5'" ? '5′' : '3′';
+  const description = [shape, end.overhang.toUpperCase()].filter(Boolean).join(' ');
   return (
-    <td data-tip={describeEnd(end)}>
-      {end.enzyme ?? 'end'} <span className="dnote">{shape}</span>
+    <td
+      data-tip={
+        end.enzyme === null ? t('endShape', { shape: description }) : `${end.enzyme} ${description}`
+      }
+    >
+      {end.enzyme ?? t('end')} <span className="dnote">{shape}</span>
       {end.overhang !== '' && <span className="panel__mono"> {end.overhang.toUpperCase()}</span>}
     </td>
   );
@@ -49,6 +50,7 @@ function AddButton({
   /** Copies of this piece on the shelf now. */
   readonly onShelf: number;
 }) {
+  const { t } = useTranslation('digest');
   // A second copy is allowed (a tandem insert is a real assembly) but should
   // be meant: the row says it is on the shelf, and the button says "again".
   const [added, setAdded] = useState(false);
@@ -66,25 +68,22 @@ function AddButton({
       <button
         type="button"
         className={`button button--quiet button--small fragment__add${added ? ' fragment__add--done' : ''}`}
-        data-tip={
-          onShelf > 0
-            ? 'Put another copy of this fragment on the shelf'
-            : 'Put this fragment on the shelf, for the reactions on the Bench'
-        }
+        data-tip={onShelf > 0 ? t('addCopy') : t('addTip')}
         onClick={() => {
           shelve(fragment, source);
           setAdded(true);
         }}
       >
-        {added ? 'Added ✓' : onShelf > 0 ? 'Add again' : 'Add'}
+        {added ? t('added') : onShelf > 0 ? t('again') : t('add')}
       </button>
       <span className="visually-hidden" aria-live="polite">
-        {added ? `${fragment.sequence.length.toLocaleString()} bp fragment added to the shelf` : ''}
+        {added ? t('addedLive', { length: fragment.sequence.length.toLocaleString() }) : ''}
       </span>
       {onShelf > 0 && (
-        <span className="fragment__shelved" data-tip="Copies of this fragment on the shelf">
+        <span className="fragment__shelved" data-tip={t('shelfCopies')}>
           {' '}
-          On shelf{onShelf > 1 ? ` ×${String(onShelf)}` : ''}
+          {t('onShelf')}
+          {onShelf > 1 ? ` ×${String(onShelf)}` : ''}
         </span>
       )}
     </>
@@ -101,6 +100,7 @@ function AddButton({
  * digest** the tab no longer has room for.
  */
 export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
+  const { t } = useTranslation('digest');
   const { showCutSites, documentId, shelf } = useEditorState();
   const [partial, setPartial] = useRemembered('enzymes.partial', documentId, false);
   const { ready, listed, total, blocked, enzymesUsed, setHovered } = useDigestPieces(doc, {
@@ -126,35 +126,36 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
   return (
     <div className="dig-frag">
       {!ready ? (
-        <p className="panel__note">Scanning for restriction sites…</p>
+        <p className="panel__note">{t('scanning')}</p>
       ) : enzymesUsed.length === 0 && blocked.ticked > 0 ? (
         <p className="panel__note panel__note--warn">
-          Every site of {blocked.enzymes.join(', ')} in {doc.name} is blocked by its{' '}
-          {describeHost(doc.methylation)} methylation, so nothing is cut. If the DNA came from a
-          dam−/dcm− strain or a PCR, say so under Grown in above.
+          {t('allBlocked', {
+            names: blocked.enzymes.join(', '),
+            doc: doc.name,
+            host: hostLabel(doc.methylation, t),
+          })}
         </p>
       ) : enzymesUsed.length === 0 ? (
         <p className="panel__note">
-          None of the ticked enzymes cuts {doc.name}.
-          {doc.isCircular
-            ? ''
-            : ' Uncut, the whole molecule is one fragment, with the ends it has.'}
+          {t('noCut', { doc: doc.name })}
+          {doc.isCircular ? '' : t('uncutMolecule')}
         </p>
       ) : (
         <p className="panel__note" role="status">
-          {total === 1 ? '1 fragment' : `${total.toLocaleString()} fragments`}
-          {partial ? ' a partial digest can give' : ''}, largest first
-          {total > listed.length
-            ? ` (the ${listed.length.toLocaleString()} that miss the fewest sites shown)`
-            : ''}
-          . Add the ones to join to the shelf, and join them on the Bench.
+          {t('fragmentStatus', {
+            fragments: t(partial ? 'partialCount' : 'fragmentCount', {
+              count: total,
+              size: total.toLocaleString(),
+            }),
+            limited:
+              total > listed.length
+                ? t('fragmentLimit', { shown: listed.length.toLocaleString() })
+                : '',
+          })}
         </p>
       )}
       {ready && enzymesUsed.length > 0 && (
-        <label
-          className="toggle"
-          data-tip="List every piece a digest that misses some of the sites can give, not only the complete digest's"
-        >
+        <label className="toggle" data-tip={t('partialTip')}>
           <input
             type="checkbox"
             checked={partial}
@@ -164,56 +165,45 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
               setPicked(null);
             }}
           />
-          Partial digest
+          {t('partial')}
         </label>
       )}
       {enzymesUsed.length > 0 && blocked.sites > 0 && (
         <p className="panel__note panel__note--quiet">
-          {blocked.sites === 1 ? '1 site' : `${blocked.sites.toLocaleString()} sites`} of{' '}
-          {blocked.enzymes.join(', ')} {blocked.sites === 1 ? 'is' : 'are'} left out: {doc.name} is{' '}
-          {describeHost(doc.methylation)}, and its methylation blocks{' '}
-          {blocked.sites === 1 ? 'it' : 'them'}.
+          {t('someBlocked', {
+            count: blocked.sites,
+            enzymes: blocked.enzymes.join(', '),
+            doc: doc.name,
+            host: hostLabel(doc.methylation, t),
+          })}
         </p>
       )}
-      {!showCutSites && enzymesUsed.length > 0 && (
-        <p className="panel__note">
-          Cut sites are hidden in the views; this digest follows the ticks, not that toggle.
-        </p>
-      )}
+      {!showCutSites && enzymesUsed.length > 0 && <p className="panel__note">{t('hiddenSites')}</p>}
       {listed.length > 0 && (
         <div className="tablewrap dig-frag__scroll" ref={attachScroller}>
-          <table className="wst dt" role="grid" aria-label="Fragments">
+          <table className="wst dt" role="grid" aria-label={t('fragments')}>
             <thead>
               <tr>
-                <th className="wst__th wst__n" data-tip="Largest first">
+                <th className="wst__th wst__n" data-tip={t('largestFirst')}>
                   #
                 </th>
-                <th className="wst__th wst__n">Length</th>
-                <th className="wst__th" data-tip="Bases of the sequence, first to last">
-                  Span
+                <th className="wst__th wst__n">{t('length')}</th>
+                <th className="wst__th" data-tip={t('spanTip')}>
+                  {t('span')}
                 </th>
                 {partial && (
-                  <th
-                    className="wst__th"
-                    data-tip="Sites inside the piece that this partial digest left uncut"
-                  >
-                    Uncut
+                  <th className="wst__th" data-tip={t('uncutTip')}>
+                    {t('uncut')}
                   </th>
                 )}
-                <th
-                  className="wst__th"
-                  data-tip="The enzyme that cut the left end, and what it left"
-                >
-                  Left end
+                <th className="wst__th" data-tip={t('leftTip')}>
+                  {t('leftEnd')}
                 </th>
-                <th
-                  className="wst__th"
-                  data-tip="The enzyme that cut the right end, and what it left"
-                >
-                  Right end
+                <th className="wst__th" data-tip={t('rightTip')}>
+                  {t('rightEnd')}
                 </th>
-                <th className="wst__th">Features</th>
-                <th className="wst__th" aria-label="Shelf" />
+                <th className="wst__th">{t('features')}</th>
+                <th className="wst__th" aria-label={t('shelf')} />
               </tr>
             </thead>
             <tbody ref={body} onKeyDown={onKeyDown}>
@@ -233,7 +223,7 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
                     data-row={i}
                     tabIndex={i === cursor ? 0 : -1}
                     aria-selected={on}
-                    data-tip="Click to select this fragment in the views"
+                    data-tip={t('selectFragment')}
                     onMouseEnter={() => {
                       setHovered(id);
                     }}
@@ -265,9 +255,7 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
                     <td>{formatSpan(f.range, doc.length)}</td>
                     {partial && (
                       <td className={f.uncut > 0 ? 'dt__warn' : undefined}>
-                        {f.uncut > 0
-                          ? `${String(f.uncut)} ${f.uncut === 1 ? 'site' : 'sites'} uncut`
-                          : ''}
+                        {f.uncut > 0 ? t('uncutCount', { count: f.uncut }) : ''}
                       </td>
                     )}
                     <EndCell end={f.left} />
@@ -275,7 +263,7 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
                     <td className="dig-frag__features" data-tip={names.join(', ') || undefined}>
                       {names.slice(0, FEATURES_SHOWN).join(', ')}
                       {names.length > FEATURES_SHOWN
-                        ? `, +${names.length - FEATURES_SHOWN} more`
+                        ? t('moreFeatures', { count: names.length - FEATURES_SHOWN })
                         : ''}
                     </td>
                     <td className="dig-frag__add">
@@ -293,12 +281,12 @@ export function DigestFragments({ doc }: { readonly doc: SeqDocument }) {
         <button
           type="button"
           className="link panel__door"
-          data-tip="Arrange the shelf's parts and join them: Gibson, Golden Gate, ligation"
+          data-tip={t('benchTip')}
           onClick={() => {
             editorStore.showBench('link');
           }}
         >
-          Open the Bench ›
+          {t('openBench')}
         </button>
       </div>
     </div>

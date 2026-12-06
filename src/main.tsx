@@ -1,3 +1,4 @@
+import './i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -41,7 +42,10 @@ launchQueue?.setConsumer((params) => {
     .getFile()
     .then((file) => openFile(file))
     .catch(() => {
-      editorStore.failOpen(`Could not open "${handle.name}".`);
+      editorStore.failOpen(`Could not open "${handle.name}".`, null, {
+        key: 'error.openFile',
+        values: { name: handle.name },
+      });
     });
 });
 

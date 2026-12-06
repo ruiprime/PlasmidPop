@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   type SeqDocument,
@@ -45,6 +46,7 @@ import {
   zoomAround,
   zoomToArc,
 } from '@/view/circular';
+import { type MapTranslate } from '@/view/mapText';
 import { groupFeatures, groupTip } from '@/view/featureGroups';
 import { planTranscripts, showTranscripts } from '@/view/transcriptPick';
 import { assignLanes } from '@/view/linear';
@@ -77,6 +79,7 @@ type Gesture =
   | { readonly kind: 'idle' }
   | {
       readonly kind: 'select';
+      readonly pointerId: number;
       readonly anchor: number;
       readonly from: { x: number; y: number };
       moved: boolean;
@@ -90,10 +93,9 @@ type Gesture =
       readonly cut: number | null;
     }
   | {
-      readonly kind: 'pan';
-      readonly button: number;
+      readonly kind: 'background';
+      readonly pointerId: number;
       readonly from: { x: number; y: number };
-      last: { x: number; y: number };
       moved: boolean;
     }
   | { readonly kind: 'pinch'; prev: { dist: number; x: number; y: number } | null };
@@ -123,6 +125,7 @@ function gcTipAt(
   track: GcTrack | null,
   pt: { x: number; y: number },
   doc: SeqDocument,
+  t: MapTranslate,
 ): string | undefined {
   if (track === null) return undefined;
   const band = gcRingBounds(layout);
@@ -132,10 +135,11 @@ function gcTipAt(
   const angle = Math.atan2(pt.y - layout.cy, pt.x - layout.cx);
   if (layout.inGap(angle)) return undefined;
   const base = layout.baseOf(angle);
-  return describeGc(track, base, doc);
+  return describeGc(track, base, doc, t);
 }
 
 export function CircularMapView({ doc }: Props) {
+  const { t, i18n } = useTranslation('map');
   const {
     selection,
     selectedFeatureId,
@@ -193,14 +197,13 @@ export function CircularMapView({ doc }: Props) {
     setHoverEdits(edits);
     if (hover.change !== null) setHover({ ...hover, change: null });
   }
-  const [panning, setPanning] = useState(false);
   // A tab comes back zoomed where it was left (#33); a new one shows the whole circle.
   const [mapView, setMapView] = useState(() => recallView(documentId).map);
   const gesture = useRef<Gesture>({ kind: 'idle' });
   /** The labels the last frame drew, for the pointer to find (#25). */
   const drawnLabels = useRef<readonly DrawnLabel[]>([]);
   const hiddenLabels = useRef<MapRenderResult['hiddenLabels']>(null);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const contacts = useRef(new Map<number, { x: number; y: number }>());
 
   const [viewportDocId, setViewportDocId] = useState(documentId);
   if (documentId !== viewportDocId) {
@@ -221,8 +224,9 @@ export function CircularMapView({ doc }: Props) {
         doc.length,
         expandedFeatureGroups,
         selectedFeatureId,
+        t,
       ),
-    [doc, hiddenFeatureTypes, expandedFeatureGroups, transcriptPicks, selectedFeatureId],
+    [doc, hiddenFeatureTypes, expandedFeatureGroups, transcriptPicks, selectedFeatureId, t],
   );
   const liveFeatures = grouped.features;
   const liveSet = useMemo(() => FeatureSet.from(liveFeatures), [liveFeatures]);
@@ -349,6 +353,8 @@ export function CircularMapView({ doc }: Props) {
     const frame = requestAnimationFrame(() => {
       const { labels, hiddenLabels: hidden } = renderCircularMap(ctx, {
         doc,
+        translate: t,
+        locale: i18n.language,
         layout,
         lanes,
         features: liveFeatures,
@@ -393,6 +399,8 @@ export function CircularMapView({ doc }: Props) {
     hover.cut,
     hover.change,
     size,
+    t,
+    i18n.language,
   ]);
 
   const point = (
@@ -452,12 +460,7 @@ export function CircularMapView({ doc }: Props) {
   /** What a group's arc stands for, as the pointer's tip (item 115); undefined over anything else. */
   const groupTipFor = (featureId: string | null): string | undefined => {
     const group = featureId === null ? undefined : grouped.groups.get(featureId);
-    return group === undefined ? undefined : groupTip(group, doc.length, doc.topology);
-  };
-
-  const endGesture = (): void => {
-    gesture.current = { kind: 'idle' };
-    setPanning(false);
+    return group === undefined ? undefined : groupTip(group, doc.length, doc.topology, t);
   };
 
   /**
@@ -487,23 +490,27 @@ export function CircularMapView({ doc }: Props) {
     if (hidden === null) return undefined;
     const { box } = hidden;
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
-      ? hiddenLabelsTip(hidden.names)
+      ? hiddenLabelsTip(hidden.names, t)
       : undefined;
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const pt = point(e);
-    pointers.current.set(e.pointerId, pt);
-    if (pointers.current.size === 2) {
-      // A second finger turns whatever was happening into a pinch.
-      e.currentTarget.setPointerCapture(e.pointerId);
-      gesture.current = { kind: 'pinch', prev: null };
-      setPanning(false);
+    if (e.button !== 0) {
+      if (e.button === 1) e.preventDefault(); // suppress native middle-button autoscroll
       return;
     }
-    if (pointers.current.size > 2) return;
+    const pt = point(e);
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      contacts.current.set(e.pointerId, pt);
+      if (contacts.current.size === 2) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        gesture.current = { kind: 'pinch', prev: null };
+        return;
+      }
+      if (contacts.current.size > 2) return;
+    } else if (contacts.current.size > 0) return;
     // A tap, which has no hover, on the count lists what it counts (#292).
-    const hiddenTip = e.button === 0 ? hiddenTipAt(pt.x, pt.y) : undefined;
+    const hiddenTip = hiddenTipAt(pt.x, pt.y);
     if (hiddenTip !== undefined) {
       followTooltip(hiddenTip, e.clientX, e.clientY);
       return;
@@ -511,7 +518,7 @@ export function CircularMapView({ doc }: Props) {
     // A label names what it is for, so clicking it does what clicking that
     // does: a feature's selects the feature, a cut site's puts the caret at
     // the cut (#25).
-    const label = e.button === 0 ? labelAt(pt.x, pt.y) : null;
+    const label = labelAt(pt.x, pt.y);
     if (label !== null) {
       if (label.kind === 'feature') selectShown(label.featureId);
       else caretAtCut(label.position);
@@ -530,17 +537,14 @@ export function CircularMapView({ doc }: Props) {
     // Cut sites and changes come after features, labels and the preview:
     // they are the lowest things on the map to answer a click (#27), a cut
     // site before a change under it, as hover has it (#82).
-    const ring = e.button === 0 ? ringAt(pt.x, pt.y) : null;
+    const ring = ringAt(pt.x, pt.y);
     const change = ring?.kind === 'change' ? ring.change : null;
     const cut = ring?.kind === 'cut' ? ring.position : null;
-    if (e.button === 1 || (e.button === 0 && hit.kind === 'none' && ring === null)) {
-      if (e.button === 1) e.preventDefault(); // no middle-click autoscroll
+    if (hit.kind === 'none' && ring === null) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      gesture.current = { kind: 'pan', button: e.button, from: pt, last: pt, moved: false };
-      setPanning(layout.zoom > 1);
+      gesture.current = { kind: 'background', pointerId: e.pointerId, from: pt, moved: false };
       return;
     }
-    if (e.button !== 0) return;
     if (hit.kind === 'lane') {
       const id = featureAt(hit.lane, hit.position);
       if (id !== null) {
@@ -566,6 +570,7 @@ export function CircularMapView({ doc }: Props) {
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = {
       kind: 'select',
+      pointerId: e.pointerId,
       anchor: hit.position,
       from: pt,
       moved: false,
@@ -578,10 +583,12 @@ export function CircularMapView({ doc }: Props) {
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
     const pt = point(e);
-    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, pt);
+    const lastContact = contacts.current.get(e.pointerId);
+    if (lastContact !== undefined) contacts.current.set(e.pointerId, pt);
     const g = gesture.current;
     if (g.kind === 'pinch') {
-      const [a, b] = [...pointers.current.values()];
+      if (lastContact === undefined) return;
+      const [a, b] = [...contacts.current.values()];
       if (a === undefined || b === undefined) return;
       const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -599,16 +606,25 @@ export function CircularMapView({ doc }: Props) {
       g.prev = { dist, ...mid };
       return;
     }
-    if (g.kind === 'pan') {
-      const bounds = layoutRef.current.bounds;
-      commit(panBy(viewportRef.current, bounds, pt.x - g.last.x, pt.y - g.last.y));
-      g.last = pt;
+    if (g.kind !== 'idle') {
+      if (g.pointerId !== e.pointerId) return;
       if (Math.hypot(pt.x - g.from.x, pt.y - g.from.y) > CLICK_SLOP) g.moved = true;
+    }
+    if (g.kind === 'background') {
+      if (lastContact !== undefined && layoutRef.current.zoom > 1) {
+        commit(
+          panBy(
+            viewportRef.current,
+            layoutRef.current.bounds,
+            pt.x - lastContact.x,
+            pt.y - lastContact.y,
+          ),
+        );
+      }
       return;
     }
     const hit = layout.hitTest(pt.x, pt.y);
     if (g.kind === 'select') {
-      if (Math.hypot(pt.x - g.from.x, pt.y - g.from.y) > CLICK_SLOP) g.moved = true;
       if (hit.kind === 'none') return;
       editorStore.setSelection(
         doc.isCircular
@@ -637,7 +653,9 @@ export function CircularMapView({ doc }: Props) {
             };
           })();
     const tip =
-      hiddenTipAt(pt.x, pt.y) ?? gcTipAt(layout, gcTrack, pt, doc) ?? groupTipFor(next.featureId);
+      hiddenTipAt(pt.x, pt.y) ??
+      gcTipAt(layout, gcTrack, pt, doc, t) ??
+      groupTipFor(next.featureId);
     if (tip === undefined) hideFollowTooltip();
     else followTooltip(tip, e.clientX, e.clientY);
     setHover((prev) =>
@@ -651,28 +669,26 @@ export function CircularMapView({ doc }: Props) {
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
-    pointers.current.delete(e.pointerId);
+    contacts.current.delete(e.pointerId);
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
     const g = gesture.current;
     if (g.kind === 'pinch') {
-      if (pointers.current.size < 2) endGesture();
+      if (contacts.current.size < 2) gesture.current = { kind: 'idle' };
       return;
     }
-    // A left click on empty space that did not turn into a pan clears the
-    // selection, as clicking away from everything is expected to.
-    if (g.kind === 'pan' && g.button === 0 && !g.moved) {
+    if (g.kind === 'idle' || g.pointerId !== e.pointerId) return;
+    gesture.current = { kind: 'idle' };
+    if (e.type === 'pointercancel' || g.moved) return;
+    const pt = point(e);
+    if (Math.hypot(pt.x - g.from.x, pt.y - g.from.y) > CLICK_SLOP) return;
+    if (g.kind === 'background') {
       editorStore.setSelection(null);
       setHover(NO_HOVER);
-    }
-    // A click on a mark or a deletion's wedge that did not turn into a drag
-    // selects the change, where it would have put the caret (#27); on a cut
-    // site's tick it puts the caret at the cut, over a mark or not (#82).
-    if (g.kind === 'select' && !g.moved) {
+    } else {
       if (g.cut !== null) caretAtCut(g.cut);
       else if (g.change !== null) selectChange(g.change);
     }
-    if (g.kind !== 'idle') endGesture();
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLCanvasElement>): void => {
@@ -703,16 +719,13 @@ export function CircularMapView({ doc }: Props) {
     );
   };
 
-  const cursor = panning
-    ? 'grabbing'
-    : hover.featureId !== null ||
-        hover.kind === 'label' ||
-        hover.change !== null ||
-        hover.cut !== null
+  const cursor =
+    hover.featureId !== null ||
+    hover.kind === 'label' ||
+    hover.change !== null ||
+    hover.cut !== null
       ? 'pointer'
-      : hover.kind === 'none' && layout.zoom > 1
-        ? 'grab'
-        : 'default';
+      : 'default';
   const hasRange = selection !== null && !isEmptyRange(selection);
 
   return (
@@ -745,16 +758,13 @@ export function CircularMapView({ doc }: Props) {
           ref={canvasRef}
           className="map-view__canvas"
           role="img"
-          aria-label={`Map of ${doc.name}`}
+          aria-label={t('mapOf', { name: doc.name })}
           style={{ width: size.width, height: size.height, cursor }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onDoubleClick={onDoubleClick}
-          onContextMenu={(e) => {
-            if (gesture.current.kind === 'pan') e.preventDefault();
-          }}
           onPointerLeave={(e) => {
             // A finger leaves the moment it lifts, and the label it brought
             // back would go with it.

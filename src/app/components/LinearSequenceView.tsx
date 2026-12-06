@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   type CdsTranslation,
@@ -79,6 +80,7 @@ import { editorStore } from '../state/editorStore';
 import { withHighlighted } from '../state/enzymeHighlight';
 import { gcTip as describeGc } from '../gcTip';
 import { followTooltip, hideFollowTooltip } from './tooltip';
+import { tipWithKey, useBindingLabel } from './useAltKey';
 import { useClipboardEvents } from './useClipboardEvents';
 import { useEditorState } from '../state/useEditorStore';
 import { useGcProfile } from '../state/useGcProfile';
@@ -125,12 +127,7 @@ function releasePointer(e: ReactPointerEvent<HTMLCanvasElement>): void {
 
 interface Props {
   readonly doc: SeqDocument;
-  /**
-   * The phone's reader (`PhoneShell`): the bases alone, whatever the
-   * Complement and Translations toggles say. The complement doubles every
-   * row and a translation line adds one per CDS, and a phone has the
-   * height for neither.
-   */
+  /** The phone reader uses touch selection and omits the editing bar. */
   readonly reader?: boolean;
 }
 
@@ -141,6 +138,53 @@ const SELECTION_BAR_WIDTH = 370;
 const STYLE_MENU_HEIGHT = 420;
 
 export function LinearSequenceView({ doc, reader = false }: Props) {
+  return (
+    <div className="sequence-pane">
+      {hasTool(doc, 'complement') && <SequenceDisplayControls />}
+      <SequenceCanvas doc={doc} reader={reader} />
+    </div>
+  );
+}
+
+function SequenceDisplayControls() {
+  const { t } = useTranslation('common');
+  const { showComplement, showTranslations } = useEditorState();
+  const complementKey = useBindingLabel('toggle-complement');
+  const translationsKey = useBindingLabel('toggle-translations');
+  return (
+    <div className="sequence-pane__controls" role="toolbar" aria-label={t('sequenceDisplay')}>
+      <button
+        type="button"
+        className="button button--small button--toggle"
+        aria-pressed={showComplement}
+        aria-keyshortcuts={complementKey || undefined}
+        data-tip={tipWithKey(t('complementTip'), complementKey)}
+        onClick={() => {
+          analytics.trackOnce('view', 'toggle', 'complement');
+          editorStore.setShowComplement(!showComplement);
+        }}
+      >
+        {t('complement')}
+      </button>
+      <button
+        type="button"
+        className="button button--small button--toggle"
+        aria-pressed={showTranslations}
+        aria-keyshortcuts={translationsKey || undefined}
+        data-tip={tipWithKey(t('translationsTip'), translationsKey)}
+        onClick={() => {
+          analytics.trackOnce('view', 'toggle', 'translations');
+          editorStore.setShowTranslations(!showTranslations);
+        }}
+      >
+        {t('translations')}
+      </button>
+    </div>
+  );
+}
+
+function SequenceCanvas({ doc, reader = false }: Props) {
+  const { t } = useTranslation('common');
   const {
     selection,
     showComplement: complementPref,
@@ -168,9 +212,9 @@ export function LinearSequenceView({ doc, reader = false }: Props) {
     documentId,
   } = useEditorState();
   // A protein has one strand, no CDS to translate and nothing to cut (#66).
-  const showComplement = complementPref && !reader && hasTool(doc, 'complement');
-  const showTranslations = translationsPref && !reader && hasTool(doc, 'translations');
-  // The GC track is DNA's, and the phone's reader has the room for bases only.
+  const showComplement = complementPref && hasTool(doc, 'complement');
+  const showTranslations = translationsPref && hasTool(doc, 'translations');
+  // The GC track is shown in the desktop DNA viewer.
   const gcOn = showGc && !reader && hasTool(doc, 'gc');
   const gcWindowBases = gcWindowFor(gcWindow, doc.length, false);
   const gcValues = useGcProfile(doc, gcWindowBases, gcOn);
@@ -1203,7 +1247,7 @@ export function LinearSequenceView({ doc, reader = false }: Props) {
       onKeyDown={onKeyDown}
       role="textbox"
       aria-multiline="true"
-      aria-label="Sequence"
+      aria-label={t('sequence')}
     >
       {isEmpty && (
         <p className="seq-view__placeholder" aria-hidden="true">

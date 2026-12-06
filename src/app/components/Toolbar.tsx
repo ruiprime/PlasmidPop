@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
 import { pickerAccept } from '../pickerAccept';
 
-import { type SeqDocument, describeEnds, formatLength, hasTool } from '@/core';
+import { type SeqDocument, formatLength } from '@/core';
 
+import { describeMapEnds } from '@/view/mapText';
 import { analytics } from '../analytics';
 import { compareWithFile } from '../compare';
 import { EXAMPLES } from '../examples';
@@ -13,31 +15,27 @@ import { CompareChooser } from './CompareChooser';
 import { EditsMenu } from './EditsMenu';
 import { FileMenu } from './FileMenu';
 import { FormatMenu } from './FormatMenu';
-import { useAltKey, useBindingLabel } from './useAltKey';
+import { useAltKey } from './useAltKey';
 import { HistoryMenu } from './HistoryMenu';
-import { ToolbarContent } from './ToolbarIcon';
 import { InlineRename } from './InlineRename';
+import { LanguageSwitch } from './LanguageSwitch';
 import { Logo } from './Logo';
 import { renameNote, topologyNote } from '../editsView';
 import { useIdentityChange } from '../state/editDiff';
 import { editorStore, effectiveEditsBaseline } from '../state/editorStore';
-import { PHONE_QUERY, SHOW_IN_FORMAT_QUERY, VIEW_MENU_QUERY } from '../state/layout';
+import { PHONE_QUERY } from '../state/layout';
 import { useEditorState } from '../state/useEditorStore';
 import { useMediaQuery } from './useMediaQuery';
-import { ViewMenu } from './ViewMenu';
-import { VIEWS } from './viewChoices';
 
 interface Props {
   readonly doc: SeqDocument | null;
 }
 
-function segmentedClass(active: boolean): string {
-  return `segmented__button${active ? ' segmented__button--active' : ''}`;
-}
-
 export function Toolbar({ doc }: Props) {
+  const { t, i18n } = useTranslation('common');
+  const { t: mapT } = useTranslation('map');
   const state = useEditorState();
-  const { showComplement, showTranslations, showCutSites, view, dirty, front, documents } = state;
+  const { dirty, front, documents } = state;
   // A rename or a change of topology marks no base, so the toolbar, where the
   // name and the shape are written, is where the edit marks say so (#31).
   const identity = useIdentityChange();
@@ -79,7 +77,6 @@ export function Toolbar({ doc }: Props) {
     else compareViaPicker();
   };
   // Alt+K: Compare with…, while there is a document to compare (#34).
-  const viewKey = useBindingLabel('cycle-view');
   useAltKey(
     'compare-with',
     doc === null
@@ -90,16 +87,7 @@ export function Toolbar({ doc }: Props) {
         },
   );
   const [renaming, setRenaming] = useState(false);
-  // A phone's toolbar is the name and the File menu. The view switcher is
-  // the shell's own bar there, and the toggles, Format, Edits and History
-  // are for editing, which a phone does not do.
   const phone = useMediaQuery(PHONE_QUERY);
-  // Where the three toggles would take a row of their own (a stacked
-  // window, a phone on its side) they are items in Format instead (#296).
-  const showInFormat = useMediaQuery(SHOW_IN_FORMAT_QUERY);
-  // Below 900 px the three-way view switch is one menu button (#495); the
-  // toolbar renders one or the other, never both with one hidden by CSS.
-  const viewAsMenu = useMediaQuery(VIEW_MENU_QUERY);
 
   /** The hidden inputs' handler; `handle` is what to do with the file picked. */
   const onPick =
@@ -128,9 +116,7 @@ export function Toolbar({ doc }: Props) {
         <button
           type="button"
           className="toolbar__home"
-          data-tip={
-            front === 'files' ? 'PlasmidPop: the file list' : 'Show files (the open tabs stay open)'
-          }
+          data-tip={front === 'files' ? t('homeFiles') : t('showFiles')}
           onClick={() => {
             editorStore.showFiles();
           }}
@@ -143,7 +129,7 @@ export function Toolbar({ doc }: Props) {
           {renaming ? (
             <InlineRename
               value={doc.name}
-              label="Document name"
+              label={t('documentName')}
               className="toolbar__rename"
               onCommit={(name) => {
                 editorStore.apply({ type: 'rename', name });
@@ -156,14 +142,14 @@ export function Toolbar({ doc }: Props) {
             <button
               type="button"
               className={`toolbar__name${renamedNote === null ? '' : ' toolbar__name--changed'}`}
-              data-tip={`${renamedNote === null ? '' : `${renamedNote}\n`}${doc.metadata.description === '' ? '' : `${doc.metadata.description}\n`}Click to rename “${doc.name}”`}
+              data-tip={`${renamedNote === null ? '' : `${renamedNote}\n`}${doc.metadata.description === '' ? '' : `${doc.metadata.description}\n`}${t('renameTip', { name: doc.name })}`}
               onClick={() => {
                 setRenaming(true);
               }}
             >
               {doc.name}
               {dirty && (
-                <span className="toolbar__dirty" data-tip="Changed since the last download">
+                <span className="toolbar__dirty" data-tip={t('dirty')}>
                   {' '}
                   •
                 </span>
@@ -171,21 +157,24 @@ export function Toolbar({ doc }: Props) {
             </button>
           )}
           <span className="toolbar__meta">
-            {formatLength(doc.length, doc.alphabet)},{' '}
+            {formatLength(doc.length, doc.alphabet, i18n.language)},{' '}
             {shapeNote === null ? (
               doc.isProtein ? (
-                'protein'
+                t('protein')
               ) : (
-                doc.topology
+                t(doc.topology)
               )
             ) : (
               <span className="toolbar__changed" data-tip={shapeNote}>
-                {doc.topology}
+                {t(doc.topology)}
               </span>
             )}
             {/* Only a molecule something has cut has ends worth naming. */}
             {doc.ends !== null && (
-              <span data-tip={`Ends: ${describeEnds(doc.ends)}`}> · {describeEnds(doc.ends)}</span>
+              <span data-tip={t('ends', { ends: describeMapEnds(doc.ends, mapT) })}>
+                {' '}
+                · {describeMapEnds(doc.ends, mapT)}
+              </span>
             )}
           </span>
         </div>
@@ -201,12 +190,12 @@ export function Toolbar({ doc }: Props) {
               <button
                 type="button"
                 className="button"
-                data-tip="Start an empty sequence to type or paste into"
+                data-tip={t('newTip')}
                 onClick={() => {
                   editorStore.requestNewDocument();
                 }}
               >
-                New
+                {t('newFile')}
               </button>
               {example !== undefined && (
                 <button
@@ -216,21 +205,21 @@ export function Toolbar({ doc }: Props) {
                     openExample(example);
                   }}
                 >
-                  Open example
+                  {t('example')}
                 </button>
               )}
               <button
                 type="button"
                 className="button"
-                data-tip="Fetch GenBank or GenPept records by accession number. Only the accessions are sent, to NCBI."
+                data-tip={t('ncbiTip')}
                 onClick={() => {
                   editorStore.requestNcbi();
                 }}
               >
-                From NCBI…
+                {t('fromNcbi')}
               </button>
               <button type="button" className="button button--primary" onClick={openViaPicker}>
-                Open file
+                {t('openFile')}
               </button>
             </div>
           ) : phone ? (
@@ -239,76 +228,7 @@ export function Toolbar({ doc }: Props) {
             <>
               <FileMenu doc={doc} onOpenFile={openViaPicker} onCompare={compare} />
               <HistoryMenu />
-              {/* A protein has no map to show beside its residues (#66). */}
-              {hasTool(doc, 'circular') && viewAsMenu && <ViewMenu />}
-              {hasTool(doc, 'circular') && !viewAsMenu && (
-                <div
-                  className="segmented"
-                  role="group"
-                  aria-label="View"
-                  data-tip={`${viewKey} steps through the three`}
-                >
-                  {VIEWS.map(({ mode, label }) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={segmentedClass(view === mode)}
-                      aria-pressed={view === mode}
-                      onClick={() => {
-                        analytics.trackOnce('view', 'mode', mode);
-                        editorStore.setView(mode);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {/* A protein has one strand, no CDS under it and no sites to cut (#66). */}
-              {hasTool(doc, 'complement') && !showInFormat && (
-                <div className="segmented toolbar__show" role="group" aria-label="Show">
-                  <button
-                    type="button"
-                    className={segmentedClass(showComplement)}
-                    aria-pressed={showComplement}
-                    aria-label="Complement"
-                    data-tip="Show the complement strand (Alt+C)"
-                    onClick={() => {
-                      analytics.trackOnce('view', 'toggle', 'complement');
-                      editorStore.setShowComplement(!showComplement);
-                    }}
-                  >
-                    <ToolbarContent icon="complement">Complement</ToolbarContent>
-                  </button>
-                  <button
-                    type="button"
-                    className={segmentedClass(showTranslations)}
-                    aria-pressed={showTranslations}
-                    aria-label="Translations"
-                    data-tip="Show amino acids under CDS features (Alt+T)"
-                    onClick={() => {
-                      analytics.trackOnce('view', 'toggle', 'translations');
-                      editorStore.setShowTranslations(!showTranslations);
-                    }}
-                  >
-                    <ToolbarContent icon="translations">Translations</ToolbarContent>
-                  </button>
-                  <button
-                    type="button"
-                    className={segmentedClass(showCutSites)}
-                    aria-pressed={showCutSites}
-                    aria-label="Cut sites"
-                    data-tip="Show cut sites of the enzymes ticked in the Enzymes tab; hiding them keeps the ticks (Alt+R)"
-                    onClick={() => {
-                      analytics.trackOnce('view', 'toggle', 'cut-sites');
-                      editorStore.setShowCutSites(!showCutSites);
-                    }}
-                  >
-                    <ToolbarContent icon="cutSites">Cut sites</ToolbarContent>
-                  </button>
-                </div>
-              )}
-              <FormatMenu viewToggles={showInFormat && hasTool(doc, 'complement')} />
+              <FormatMenu />
               <EditsMenu />
             </>
           )}
@@ -324,12 +244,13 @@ export function Toolbar({ doc }: Props) {
             ref={compareRef}
             type="file"
             accept={pickerAccept(SEQUENCE_FILE_ACCEPT)}
-            aria-label="File to compare with"
+            aria-label={t('compareFile')}
             hidden
             onChange={onPick(compareWithFile)}
           />
           {doc !== null && <CompareChooser onPickFile={compareViaPicker} />}
         </div>
+        <LanguageSwitch />
         <HelpButton />
       </div>
     </header>

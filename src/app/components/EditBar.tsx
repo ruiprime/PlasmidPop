@@ -1,12 +1,19 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import { type SeqDocument, hasOverhang, hasTool, isEmptyRange, unitName } from '@/core';
 
+import { analytics } from '../analytics';
 import { deleteSelection } from '../editing';
 import { BaseStyleMenu } from './BaseStyleMenu';
 import { CaseMenu } from './CaseMenu';
 import { editorStore } from '../state/editorStore';
+import { VIEW_MENU_QUERY } from '../state/layout';
 import { useEditorState } from '../state/useEditorStore';
+import { tipWithKey, useBindingLabel } from './useAltKey';
+import { useMediaQuery } from './useMediaQuery';
+import { ViewMenu } from './ViewMenu';
+import { VIEWS } from './viewChoices';
 
 function FindIcon() {
   return (
@@ -30,7 +37,12 @@ interface Props {
 }
 
 export function EditBar({ doc }: Props) {
-  const { selection } = useEditorState();
+  const { t } = useTranslation('common');
+  const units = t(unitName(doc.alphabet, true));
+  const { selection, view, showCutSites } = useEditorState();
+  const viewAsMenu = useMediaQuery(VIEW_MENU_QUERY);
+  const viewKey = useBindingLabel('cycle-view');
+  const cutSitesKey = useBindingLabel('toggle-cut-sites');
   const hasRange = selection !== null && !isEmptyRange(selection);
   const hasCaret = selection !== null;
   // The less-used controls sit behind More on a narrow bar (container query
@@ -38,24 +50,24 @@ export function EditBar({ doc }: Props) {
   const [more, setMore] = useState(false);
 
   return (
-    <div className="editbar" role="toolbar" aria-label="Edit">
+    <div className="editbar" role="toolbar" aria-label={t('edit')}>
       <button
         type="button"
         className="button button--small"
         disabled={!hasRange}
-        data-tip={`Annotate the selected ${unitName(doc.alphabet, true)} as a new feature`}
+        data-tip={t('newFeatureTip', { units })}
         onClick={() => {
           editorStore.addFeatureFromSelection();
         }}
       >
-        Add feature
+        {t('addFeature')}
       </button>
       <button
         type="button"
         className="button button--small"
         disabled={!hasRange}
-        aria-label="Delete selection"
-        data-tip="Delete selection"
+        aria-label={t('delSelection')}
+        data-tip={t('delSelection')}
         onClick={() => {
           if (selection !== null) editorStore.applyPlan(deleteSelection(doc, selection));
         }}
@@ -67,12 +79,12 @@ export function EditBar({ doc }: Props) {
         <button
           type="button"
           className="button button--small"
-          data-tip="Reverse-complement the whole sequence; features follow"
+          data-tip={t('revTip')}
           onClick={() => {
             editorStore.apply({ type: 'reverseComplement' });
           }}
         >
-          Reverse complement
+          {t('revComp')}
         </button>
       )}
       {/* Only a sticky-ended linear molecule has anything to blunt (#8). */}
@@ -110,63 +122,97 @@ export function EditBar({ doc }: Props) {
             setMore(!more);
           }}
         >
-          More <span className="button__caret">▾</span>
+          {t('more')} <span className="button__caret">▾</span>
         </button>
         <div className="editbar__more-items">
           <BaseStyleMenu doc={doc} selection={selection} />
           <CaseMenu selection={selection} />
-          {/* A protein is linear, and has one strand (#66). */}
-          {hasTool(doc, 'circular') && (
-            <>
-              {doc.isCircular && (
-                <button
-                  type="button"
-                  className="button button--small"
-                  disabled={!hasCaret}
-                  data-tip="Make the base after the cursor (or the selection start) base 1"
-                  onClick={() => {
-                    if (selection !== null)
-                      editorStore.apply({ type: 'setOrigin', position: selection.start });
-                  }}
-                >
-                  Set origin here
-                </button>
-              )}
-              <button
-                type="button"
-                className="button button--small"
-                data-tip={
-                  doc.isCircular ? 'Treat the sequence as linear' : 'Treat the sequence as circular'
-                }
-                onClick={() => {
-                  editorStore.apply({
-                    type: 'setTopology',
-                    topology: doc.isCircular ? 'linear' : 'circular',
-                  });
-                }}
-              >
-                {doc.isCircular ? 'Make linear' : 'Make circular'}
-              </button>
-            </>
+          {hasTool(doc, 'circular') && doc.isCircular && (
+            <button
+              type="button"
+              className="button button--small"
+              disabled={!hasCaret}
+              data-tip={t('originTip')}
+              onClick={() => {
+                if (selection !== null)
+                  editorStore.apply({ type: 'setOrigin', position: selection.start });
+              }}
+            >
+              {t('origin')}
+            </button>
           )}
         </div>
       </div>
+      {hasTool(doc, 'circular') && (
+        <div className="editbar__views">
+          <button
+            type="button"
+            className="button button--small"
+            data-tip={doc.isCircular ? t('linearTip') : t('circularTip')}
+            onClick={() => {
+              editorStore.apply({
+                type: 'setTopology',
+                topology: doc.isCircular ? 'linear' : 'circular',
+              });
+            }}
+          >
+            {doc.isCircular ? t('makeLinear') : t('makeCircular')}
+          </button>
+          {viewAsMenu ? (
+            <ViewMenu />
+          ) : (
+            <div
+              className="segmented segmented--small"
+              role="group"
+              aria-label={t('view')}
+              data-tip={viewKey ? t('viewTip', { key: viewKey }) : undefined}
+            >
+              {VIEWS.map(({ mode }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`segmented__button${view === mode ? ' segmented__button--active' : ''}`}
+                  aria-pressed={view === mode}
+                  onClick={() => {
+                    analytics.trackOnce('view', 'mode', mode);
+                    editorStore.setView(mode);
+                  }}
+                >
+                  {t(mode)}
+                </button>
+              ))}
+            </div>
+          )}
+          {hasTool(doc, 'enzymes') && (
+            <button
+              type="button"
+              className="button button--small button--toggle"
+              aria-pressed={showCutSites}
+              aria-keyshortcuts={cutSitesKey || undefined}
+              data-tip={tipWithKey(t('cutSitesTip'), cutSitesKey)}
+              onClick={() => {
+                analytics.trackOnce('view', 'toggle', 'cut-sites');
+                editorStore.setShowCutSites(!showCutSites);
+              }}
+            >
+              {t('cutSites')}
+            </button>
+          )}
+        </div>
+      )}
       <button
         type="button"
         className="button button--small"
-        aria-label="Find…"
-        data-tip={`Find ${unitName(doc.alphabet, true)} or features (Ctrl+F)`}
+        aria-label={t('find')}
+        data-tip={t('findTip', { units })}
         onClick={() => {
           editorStore.setFindOpen(true);
         }}
       >
         <FindIcon />
       </button>
-      <span
-        className="editbar__hint"
-        data-tip={`Type ${unitName(doc.alphabet, true)} to insert, Backspace to delete. Ctrl+C copies the selection with its features, Ctrl+V pastes.`}
-      >
-        Insert {unitName(doc.alphabet, true)}…
+      <span className="editbar__hint" data-tip={t('insertTip', { units })}>
+        {t('insert', { units })}
       </span>
     </div>
   );

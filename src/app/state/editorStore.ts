@@ -637,6 +637,7 @@ export interface SharedState {
    * `error`, which is the status bar's line for minor problems.
    */
   readonly openError: string | null;
+  readonly openMessage: OpenMessage | null;
   /** The structured facts behind `openError`, for its problem report (#459); never the message. */
   readonly openFailure: OpenFailureFacts | null;
   /**
@@ -1062,16 +1063,28 @@ type ActiveDocumentFields = {
  */
 export type FrontTab = 'document' | 'files' | 'bench';
 
+/** Presentation metadata for file notifications. Parser details stay available verbatim. */
+export interface OpenMessage {
+  readonly key: string;
+  readonly values?: Readonly<Record<string, string | number>>;
+  readonly formats?: boolean;
+}
+
 /** What opening several files at once, or a ZIP of them, came to (#213). */
 export interface ImportSummary {
   /** What was opened: the archive's name, or how many files. */
   readonly source: string;
+  readonly sourceCount?: number;
   /** Documents that now have a tab. */
   readonly opened: number;
   /** Records that were the same file as one already open, so were not opened twice. */
   readonly alreadyOpen: number;
   /** Files left out, with why. */
-  readonly skipped: readonly { readonly name: string; readonly reason: string }[];
+  readonly skipped: readonly {
+    readonly name: string;
+    readonly reason: string;
+    readonly display?: OpenMessage;
+  }[];
   /** Parser warnings, per record. */
   readonly warnings: readonly { readonly name: string; readonly messages: readonly string[] }[];
 }
@@ -1111,6 +1124,7 @@ const SHELF_UNDO_LIMIT = 100;
 const SHARED_INITIAL: SharedState = {
   error: null,
   openError: null,
+  openMessage: null,
   openFailure: null,
   errorCountdown: null,
   showComplement: true,
@@ -1383,7 +1397,9 @@ export class EditorStore {
   ): string | null {
     const doc = result.documents[0];
     if (doc === undefined) {
-      this.failOpen('The file contains no sequences.', bareFacts('empty'));
+      this.failOpen('The file contains no sequences.', bareFacts('empty'), {
+        key: 'error.noSequences',
+      });
       this.setActive({ warnings: result.warnings });
       return null;
     }
@@ -1425,7 +1441,7 @@ export class EditorStore {
   ): string {
     // A successful open ends the last failed one's banner (#457).
     if (this.shared.openError !== null)
-      this.shared = { ...this.shared, openError: null, openFailure: null };
+      this.shared = { ...this.shared, openError: null, openMessage: null, openFailure: null };
     const open =
       storage.id === undefined ? this.findOpenCopy(doc, fileName) : this.documentState(storage.id);
     if (open !== null) {
@@ -1779,18 +1795,24 @@ export class EditorStore {
    * (#457). It stays until dismissed or until the next open succeeds; the
    * status bar's line is cleared so the same words are not said twice.
    */
-  failOpen(message: string, facts: OpenFailureFacts | null = null): void {
+  failOpen(
+    message: string,
+    facts: OpenFailureFacts | null = null,
+    display: OpenMessage | null = null,
+  ): void {
     this.clearErrorTimer();
     this.setShared({
       openError: message,
       openFailure: facts,
+      openMessage: display,
       error: null,
       errorCountdown: null,
     });
   }
 
   dismissOpenError(): void {
-    if (this.state.openError !== null) this.setShared({ openError: null, openFailure: null });
+    if (this.state.openError !== null)
+      this.setShared({ openError: null, openMessage: null, openFailure: null });
   }
 
   private clearErrorTimer(): void {

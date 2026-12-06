@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { SeqDocument } from '@/core';
 
 import { type EnzymePage, enzymeWorkspace } from '../enzymeWorkspace';
@@ -13,17 +14,17 @@ import { EnzymeTable } from './EnzymeTable';
 import { WorkspaceShell } from './WorkspaceShell';
 
 const LABELS: Readonly<Record<EnzymePage, string>> = {
-  enzymes: 'Enzymes',
-  digest: 'Digest',
-  pairs: 'Double',
-  table: 'Table',
+  enzymes: 'enzymes',
+  digest: 'digest',
+  pairs: 'double',
+  table: 'table',
 };
 
 const HEADINGS: Readonly<Record<EnzymePage, string>> = {
-  enzymes: 'Enzymes',
-  digest: 'Digest',
-  pairs: 'Double digests',
-  table: 'Enzyme table',
+  enzymes: 'enzymes',
+  digest: 'digest',
+  pairs: 'pairs',
+  table: 'enzymeTable',
 };
 
 /** The rail's icons: a list, three lanes, two lanes joined, a grid. */
@@ -49,6 +50,7 @@ interface Props {
  * in** is in the head because it changes every page's answer.
  */
 export function EnzymeWorkspace({ doc, layout = 'split' }: Props) {
+  const { t } = useTranslation('digest');
   const { documentId, shownEnzymes, enzymeSetInfo } = useEditorState();
   const [page, setPage] = enzymeWorkspace.usePage(documentId);
   const list = useEnzymeList(doc);
@@ -72,13 +74,13 @@ export function EnzymeWorkspace({ doc, layout = 'split' }: Props) {
   return (
     <WorkspaceShell
       doc={doc}
-      name="Enzyme"
-      title="Enzymes"
+      name={t('enzyme')}
+      title={t('enzymes')}
       layout={layout}
       pages={enzymeWorkspace.pages.map((p) => ({
         id: p,
-        label: LABELS[p],
-        heading: HEADINGS[p],
+        label: t(LABELS[p]),
+        heading: t(HEADINGS[p]),
         icon: ICONS[p],
         badge: badge(p),
       }))}
@@ -88,10 +90,13 @@ export function EnzymeWorkspace({ doc, layout = 'split' }: Props) {
       headingNote={
         page === 'enzymes' && ready && listedEnzymes < enzymeSetInfo.count ? (
           <span className="panel__heading-note">
-            {listedEnzymes.toLocaleString()} of {enzymeSetInfo.count.toLocaleString()}
+            {t('ofCount', {
+              shown: listedEnzymes.toLocaleString(),
+              total: enzymeSetInfo.count.toLocaleString(),
+            })}
           </span>
         ) : page === 'digest' && ready && shownEnzymes.size === 0 ? (
-          <span className="panel__heading-note">Nothing is ticked</span>
+          <span className="panel__heading-note">{t('nothingTicked')}</span>
         ) : undefined
       }
       head={<GrownIn doc={doc} className="ws__host" />}
@@ -114,7 +119,7 @@ export function EnzymeWorkspace({ doc, layout = 'split' }: Props) {
       )}
       {page === 'pairs' && (
         <div className="panel enzymes enzymes--page">
-          {!ready && <p className="panel__note">Scanning for restriction sites…</p>}
+          {!ready && <p className="panel__note">{t('scanning')}</p>}
           {ready && (
             <DoubleDigests
               listed={rows}

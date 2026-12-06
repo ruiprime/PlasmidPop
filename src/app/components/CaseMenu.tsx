@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef } from 'react';
 
 import { type CaseMode, type Range, isEmptyRange } from '@/core';
@@ -27,6 +28,7 @@ interface Props {
  * and the edit marks see no change. Each choice is one undo step.
  */
 export function CaseMenu({ selection, opens = 'down', shortcut = true }: Props) {
+  const { t } = useTranslation('common');
   const hasRange = selection !== null && !isEmptyRange(selection);
   const { open, toggle, close, ref } = useMenu();
   useEffect(() => {
@@ -64,7 +66,7 @@ export function CaseMenu({ selection, opens = 'down', shortcut = true }: Props) 
         aria-expanded={open}
         onClick={toggle}
       >
-        Case <span className="button__caret">▾</span>
+        {t('letterCase')} <span className="button__caret">▾</span>
       </button>
       {open && hasRange && (
         <div

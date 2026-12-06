@@ -9,6 +9,8 @@ import {
   rangeSegment,
 } from '@/core';
 
+import { type MapTranslate } from './mapText';
+
 /**
  * Display-time grouping of features that would otherwise stack lane on lane
  * (item 115, #308). An NCBI gene record repeats its processing features once
@@ -142,15 +144,19 @@ function transcriptsStandIn(
   seqLength: number,
   expanded: boolean,
   selected: boolean,
+  t?: MapTranslate,
 ): Feature {
   const first = members[0];
   if (first === undefined) throw new Error('A group needs a member');
+  const name =
+    t?.('transcripts', { gene, count: members.length }) ??
+    `${gene} · ${String(members.length)} transcripts`;
   return {
     id,
     type: first.type,
     // The arrow says a second click opens the row, so it shows once a first
     // click has selected it: before that a click on it would seem to do nothing.
-    name: `${gene} · ${String(members.length)} transcripts${expanded ? ' ▾' : selected ? ' ▸' : ''}`,
+    name: `${name}${expanded ? ' ▾' : selected ? ' ▸' : ''}`,
     strand: first.strand,
     segments: unionSegments(members, seqLength),
     qualifiers: first.qualifiers,
@@ -169,6 +175,7 @@ export function groupFeatures(
   seqLength: number,
   expanded: ReadonlySet<string> = NO_GROUPS,
   selectedId: string | null = null,
+  t?: MapTranslate,
 ): GroupedFeatures {
   // A gene's transcripts first: those collapse to a row per gene whatever
   // their locations, so copies are only looked for among what is left.
@@ -199,6 +206,7 @@ export function groupFeatures(
         seqLength,
         expanded.has(id),
         members.some((m) => m.id === selectedId),
+        t,
       ),
       expanded: expanded.has(id),
     };
@@ -299,6 +307,7 @@ export function describeGroupMembers(
   group: FeatureGroup,
   seqLength: number,
   topology: Topology,
+  t?: MapTranslate,
 ): string[] {
   return group.members.map((m) => {
     if (group.kind === 'transcripts') {
@@ -307,16 +316,22 @@ export function describeGroupMembers(
       return `${featureLabel(m)}${id === undefined ? '' : ` (${id})`}: ${where}`;
     }
     const differs = differingQualifiers(m, group);
-    return `${featureLabel(m)}: ${differs.length === 0 ? 'identical' : differs.join(' ')}`;
+    return `${featureLabel(m)}: ${differs.length === 0 ? (t?.('identical') ?? 'identical') : differs.join(' ')}`;
   });
 }
 
 /** The tooltip over a group's bar: what it stands for, and how to open it. */
-export function groupTip(group: FeatureGroup, seqLength: number, topology: Topology): string {
-  const n = String(group.members.length);
+export function groupTip(
+  group: FeatureGroup,
+  seqLength: number,
+  topology: Topology,
+  t?: MapTranslate,
+): string {
+  const count = group.members.length;
   const head =
-    group.kind === 'transcripts'
-      ? `${n} transcripts drawn as one row (${group.expanded ? 'click to collapse' : 'click to select, again to expand'})`
-      : `${n} features drawn as one bar`;
-  return [head, ...describeGroupMembers(group, seqLength, topology)].join('\n');
+    group.kind === 'copies'
+      ? (t?.('groupCopies', { count }) ?? `${String(count)} features drawn as one bar`)
+      : (t?.(group.expanded ? 'groupExpanded' : 'groupCollapsed', { count }) ??
+        `${String(count)} transcripts drawn as one row (${group.expanded ? 'click to collapse' : 'click to select, again to expand'})`);
+  return [head, ...describeGroupMembers(group, seqLength, topology, t)].join('\n');
 }

@@ -864,7 +864,7 @@ From the **File** menu:
   - **What** — **Map** or **Sequence view**; a protein, which has no map,
     gets the sequence view alone. For the map, what is on it: the
     **restriction enzymes** (the cut sites of the enzymes ticked in the
-    Enzymes tab — none while the toolbar's **Cut sites** toggle is off), the
+    Enzymes tab — none while the edit bar's **Cut sites** toggle is off), the
     **GC ring**, the **name and length in the middle**, and which **feature
     types** are drawn. These options belong to the figure only; the map on
     screen is not changed. For the sequence view, which bases: **Whole

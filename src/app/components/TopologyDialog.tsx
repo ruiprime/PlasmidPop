@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef } from 'react';
 
 import { editorStore } from '../state/editorStore';
@@ -10,6 +11,7 @@ import { useEditorState } from '../state/useEditorStore';
  * Cancel; the focus starts on the choice that keeps the features.
  */
 export function TopologyDialog() {
+  const { t } = useTranslation('files');
   const { topologyPrompt } = useEditorState();
   const circularRef = useRef<HTMLButtonElement>(null);
 
@@ -38,12 +40,10 @@ export function TopologyDialog() {
         aria-describedby="topology-body"
       >
         <h2 id="topology-title" className="dialog__title">
-          Open as circular or linear?
+          {t('topology.title')}
         </h2>
         <p id="topology-body" className="dialog__body">
-          This file says linear, but {n.toLocaleString()}{' '}
-          {n === 1 ? 'feature runs' : 'features run'} across the end of the sequence (they only make
-          sense on a circular sequence).
+          {t('topology.explain', { count: n })}
         </p>
         <div className="dialog__actions">
           <button
@@ -53,7 +53,7 @@ export function TopologyDialog() {
               editorStore.answerTopology('cancel');
             }}
           >
-            Cancel
+            {t('topology.cancel')}
           </button>
           <button
             type="button"
@@ -62,7 +62,7 @@ export function TopologyDialog() {
               editorStore.answerTopology('linear');
             }}
           >
-            Linear, dropping {n === 1 ? 'it' : 'them'}
+            {t('topology.drop', { count: n })}
           </button>
           <button
             ref={circularRef}
@@ -72,7 +72,7 @@ export function TopologyDialog() {
               editorStore.answerTopology('circular');
             }}
           >
-            Circular, keeping {n === 1 ? 'it' : 'them'}
+            {t('topology.keep', { count: n })}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 /**
  * File ▸ Open from NCBI… (#65, #92, item 58; #299 for genes and ranges):
  * GenBank and GenPept records fetched by accession, a stretch of one record
@@ -52,21 +53,27 @@ export type AccessionCheck =
   | { readonly ok: false; readonly message: string };
 
 /** What was typed, checked before anything is sent: the accessions, or why not. */
-export function checkAccessionInput(input: string): AccessionCheck {
+export function checkAccessionInput(input: string, t?: TFunction<'files'>): AccessionCheck {
   const { nucleotide, protein, invalid } = parseAccessions(input);
   const [bad] = invalid;
   if (bad !== undefined) {
+    const value = bad.length > 40 ? `${bad.slice(0, 40)}…` : bad;
     return {
       ok: false,
-      message: `“${bad.length > 40 ? `${bad.slice(0, 40)}…` : bad}” is not an accession number. They look like L09137, NC_001422, NM_000581.2 or NP_000509.`,
+      message:
+        t?.('ncbi.badAccession', { value }) ??
+        `“${value}” is not an accession number. They look like L09137, NC_001422, NM_000581.2 or NP_000509.`,
     };
   }
   const count = nucleotide.length + protein.length;
-  if (count === 0) return { ok: false, message: 'Type an accession number.' };
+  if (count === 0)
+    return { ok: false, message: t?.('ncbi.requireAccession') ?? 'Type an accession number.' };
   if (count > MAX_ACCESSIONS) {
     return {
       ok: false,
-      message: `At most ${MAX_ACCESSIONS.toString()} accessions at a time.`,
+      message:
+        t?.('ncbi.maxAccessions', { count: MAX_ACCESSIONS }) ??
+        `At most ${MAX_ACCESSIONS.toString()} accessions at a time.`,
     };
   }
   return { ok: true, accessions: { nucleotide, protein } };

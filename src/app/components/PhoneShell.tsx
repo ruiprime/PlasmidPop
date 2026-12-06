@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import { type SeqDocument, hasTool } from '@/core';
@@ -9,11 +10,7 @@ import { CircularMapView } from './CircularMapView';
 import { LinearSequenceView } from './LinearSequenceView';
 import { SidebarPanel } from './Sidebar';
 
-const PANES: readonly [PhonePane, string][] = [
-  ['map', 'Map'],
-  ['sequence', 'Sequence'],
-  ['details', 'Details'],
-];
+const PANES: readonly PhonePane[] = ['map', 'sequence', 'details'];
 
 /**
  * The sidebar tabs a reader has a use for. The others make things and want
@@ -26,13 +23,13 @@ const PANES: readonly [PhonePane, string][] = [
  * same: the guide list is read there, and "Open CRISPR workspace ›" opens
  * the rest.
  */
-const DETAIL_TABS: readonly [SidebarTab, string][] = [
-  ['features', 'Features'],
-  ['protein', 'Protein'],
-  ['enzymes', 'Enzymes'],
-  ['primers', 'Primers'],
-  ['align', 'Align'],
-  ['crispr', 'CRISPR'],
+const DETAIL_TABS: readonly SidebarTab[] = [
+  'features',
+  'protein',
+  'enzymes',
+  'primers',
+  'align',
+  'crispr',
 ];
 
 interface Props {
@@ -53,12 +50,13 @@ interface Props {
  * raised while a view is already showing changes nothing.
  */
 export function PhoneShell({ doc }: Props) {
+  const { t } = useTranslation('common');
   const { reveal, sidebarTab, phonePane: chosen } = useEditorState();
   // A protein has no map, and no enzymes; DNA has no Protein list (#66).
   const hasMap = hasTool(doc, 'circular');
   const pane: PhonePane = chosen === 'map' && !hasMap ? 'sequence' : chosen;
-  const panes = PANES.filter(([p]) => p !== 'map' || hasMap);
-  const detailTabs = DETAIL_TABS.filter(([t]) => hasSidebarTab(doc, t));
+  const panes = PANES.filter((p) => p !== 'map' || hasMap);
+  const detailTabs = DETAIL_TABS.filter((tab) => hasSidebarTab(doc, tab));
   // The shell is keyed by document, so this is the pane the tab came back on.
   const lastView = useRef<Exclude<PhonePane, 'details'>>(
     pane === 'details' ? (hasMap ? 'map' : 'sequence') : pane,
@@ -77,9 +75,9 @@ export function PhoneShell({ doc }: Props) {
     if (next !== 'details') lastView.current = next;
     editorStore.setPhonePane(next);
   };
-  const detailTab: SidebarTab = detailTabs.some(([t]) => t === sidebarTab)
+  const detailTab: SidebarTab = detailTabs.includes(sidebarTab)
     ? sidebarTab
-    : (detailTabs[0]?.[0] ?? 'features');
+    : (detailTabs[0] ?? 'features');
 
   // Keep the active subtab in view when the strip scrolls (#405). Guarded
   // because jsdom, where the app's tests run, has no scrollIntoView.
@@ -99,8 +97,8 @@ export function PhoneShell({ doc }: Props) {
         {pane === 'sequence' && <LinearSequenceView doc={doc} reader />}
         {pane === 'details' && (
           <div className="phone__details">
-            <div ref={stripRef} className="phone__subtabs" role="tablist" aria-label="Details">
-              {detailTabs.map(([tab, label]) => {
+            <div ref={stripRef} className="phone__subtabs" role="tablist" aria-label={t('details')}>
+              {detailTabs.map((tab) => {
                 const active = detailTab === tab;
                 return (
                   <button
@@ -115,7 +113,7 @@ export function PhoneShell({ doc }: Props) {
                       editorStore.setSidebarOpen(true);
                     }}
                   >
-                    {label}
+                    {t(tab === 'protein' ? 'proteinTab' : tab)}
                   </button>
                 );
               })}
@@ -126,8 +124,8 @@ export function PhoneShell({ doc }: Props) {
           </div>
         )}
       </div>
-      <nav className="phone__bar" role="tablist" aria-label="Panes">
-        {panes.map(([p, label]) => (
+      <nav className="phone__bar" role="tablist" aria-label={t('panes')}>
+        {panes.map((p) => (
           <button
             key={p}
             type="button"
@@ -138,7 +136,7 @@ export function PhoneShell({ doc }: Props) {
               show(p);
             }}
           >
-            {label}
+            {t(p)}
           </button>
         ))}
       </nav>
@@ -171,14 +169,12 @@ function rememberSeen(): void {
  * gets nothing has no way to know that was the design.
  */
 function PhoneNotice() {
+  const { t } = useTranslation('common');
   const [seen, setSeen] = useState(wasSeen);
   if (seen) return null;
   return (
     <div className="copy-banner copy-banner--quiet phone__notice" role="status">
-      <span className="copy-banner__text">
-        On a small screen PlasmidPop is a reader: the map, the sequence and the lists are here, and
-        editing works best on a larger one.
-      </span>
+      <span className="copy-banner__text">{t('phoneNotice')}</span>
       <button
         type="button"
         className="copy-banner__link"
@@ -187,7 +183,7 @@ function PhoneNotice() {
           setSeen(true);
         }}
       >
-        Got it
+        {t('gotIt')}
       </button>
     </div>
   );

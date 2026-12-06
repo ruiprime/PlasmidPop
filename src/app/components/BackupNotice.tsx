@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { editorStore } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
 
 /** What a backup or a restore did (#203), under the toolbar until dismissed. */
 export function BackupNotice() {
+  const { t } = useTranslation('files');
   const { backupNotice } = useEditorState();
   if (backupNotice === null) return null;
   return (
@@ -15,7 +17,7 @@ export function BackupNotice() {
           editorStore.dismissBackupNotice();
         }}
       >
-        Got it
+        {t('status.gotIt')}
       </button>
     </div>
   );

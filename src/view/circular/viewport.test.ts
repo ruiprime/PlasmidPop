@@ -32,15 +32,14 @@ describe('maxZoomFor', () => {
 });
 
 describe('map toolbar viewport', () => {
-  it('brings the twelve o’clock arc into the viewport as the circle grows', () => {
+  it.each([3.7, 18])('brings the twelve o’clock arc toward the middle at %s×', (zoom) => {
     const rotated = rotateMap(FIT_VIEWPORT, -Math.PI / 2);
-    const detail = zoomToArc(rotated, bounds, 18);
-    expect(detail.zoom).toBe(18);
+    const detail = zoomToArc(rotated, bounds, zoom);
+    expect(detail.zoom).toBe(zoom);
     expect(detail.rotation).toBeCloseTo(1.5 * Math.PI);
     const apex = bounds.height / 2 + detail.panY - bounds.baseRadius * detail.zoom;
     expect(detail.panX).toBe(0);
-    expect(apex).toBeGreaterThan(bounds.height * 0.35);
-    expect(apex).toBeLessThan(bounds.height / 2);
+    expect(apex).toBeCloseTo(bounds.height / 2 - bounds.baseRadius / zoom);
     expect(zoomToArc(detail, bounds, 1)).toEqual(rotated);
   });
 

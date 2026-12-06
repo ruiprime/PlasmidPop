@@ -18,15 +18,26 @@ export type CustomEnzymeResult =
   { readonly ok: true; readonly enzyme: Enzyme } | { readonly ok: false; readonly error: string };
 
 /** Parses a name and notation into an enzyme, or says in a sentence why not. */
-export function parseCustomEnzyme(name: string, notation: string): CustomEnzymeResult {
+export function parseCustomEnzyme(
+  name: string,
+  notation: string,
+  message = (_key: string, fallback: string) => fallback,
+): CustomEnzymeResult {
   const trimmed = name.trim();
-  if (trimmed === '') return { ok: false, error: 'Give the enzyme a name.' };
+  if (trimmed === '')
+    return { ok: false, error: message('missingName', 'Give the enzyme a name.') };
   if (/[\s,]/.test(trimmed)) {
-    return { ok: false, error: 'A name cannot contain spaces or commas.' };
+    return { ok: false, error: message('invalidName', 'A name cannot contain spaces or commas.') };
   }
   const text = notation.replace(/\s+/g, '');
   if (text === '') {
-    return { ok: false, error: 'Enter the recognition site, e.g. G^AATTC or GGTCTC(1/5).' };
+    return {
+      ok: false,
+      error: message(
+        'missingSiteInput',
+        'Enter the recognition site, e.g. G^AATTC or GGTCTC(1/5).',
+      ),
+    };
   }
   // The name is left out of the read: a name that happens to be on the
   // import's padded-caret list must not borrow that entry's bottom cut.
@@ -35,22 +46,33 @@ export function parseCustomEnzyme(name: string, notation: string): CustomEnzymeR
     if (read.skip === 'noSite') {
       return {
         ok: false,
-        error:
+        error: message(
+          'invalidBases',
           'The recognition site must be bases A, C, G, T or IUPAC codes (R, Y, S, W, K, M, B, D, H, V, N), with the cut marked.',
+        ),
       };
     }
     if (read.skip === 'tooUnspecific') {
-      return { ok: false, error: 'That site is too short or unspecific to cut at.' };
+      return {
+        ok: false,
+        error: message('shortSite', 'That site is too short or unspecific to cut at.'),
+      };
     }
     return {
       ok: false,
       error: text.includes('?')
-        ? 'Both cut positions have to be known: no question marks.'
-        : 'Mark where it cuts: a caret (G^AATTC), a caret and an underscore for the bottom strand (G^AATT_C), or offsets (GGTCTC(1/5)). A caret after N padding needs the underscore too.',
+        ? message('unknownPositions', 'Both cut positions have to be known: no question marks.')
+        : message(
+            'unmarkedCut',
+            'Mark where it cuts: a caret (G^AATTC), a caret and an underscore for the bottom strand (G^AATT_C), or offsets (GGTCTC(1/5)). A caret after N padding needs the underscore too.',
+          ),
     };
   }
   if (siteBits(read.site) < MIN_SITE_BITS) {
-    return { ok: false, error: 'That site is too short or unspecific to cut at.' };
+    return {
+      ok: false,
+      error: message('shortSite', 'That site is too short or unspecific to cut at.'),
+    };
   }
   return {
     ok: true,

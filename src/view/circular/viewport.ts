@@ -66,12 +66,11 @@ export function clampViewport(v: MapViewport, b: ViewportBounds): MapViewport {
   };
 }
 
-/** Camera looking down on a horizontal arc, with its midpoint above the centre of the pane. */
+/** Move the apex from the fitted circle's top edge toward the middle of the pane as zoom increases. */
 function topArcViewport(b: ViewportBounds, zoom: number, rotation: number): MapViewport {
   const fit = rotateMap(FIT_VIEWPORT, rotation);
   if (zoom === 1) return fit;
-  const inset = Math.min(b.baseRadius, b.height * 0.055);
-  const arcOffset = inset + (b.baseRadius - inset) / zoom;
+  const arcOffset = b.baseRadius / zoom;
   return { ...fit, zoom, panY: b.baseRadius * zoom - arcOffset };
 }
 

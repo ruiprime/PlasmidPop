@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { type CutSite, type DocumentDiff, type SeqDocument, featureExtent } from '@/core';
 import {
@@ -65,7 +66,7 @@ interface Props {
   /**
    * Whether the map can be looked at closely (#80): a hovered feature or
    * cut site gets its label back, and scrolling rotates the ring. It shares
-   * the editor's zoom, rotation and pan controls. There is still
+   * the editor's zoom and rotation controls and its touch gestures. There is still
    * nothing to select: the Bench's product is not a document yet.
    */
   readonly explore?: boolean;
@@ -111,11 +112,11 @@ export function DiffMap({
   pointed = null,
   explore = false,
 }: Props) {
+  const { t, i18n } = useTranslation('map');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hovered, setHovered] = useState<ChangeTarget | null>(null);
   const [hover, setHover] = useState<Hover>(NO_HOVER);
   const [viewport, setViewport] = useState<MapViewport>(FIT_VIEWPORT);
-  const [panning, setPanning] = useState(false);
   const gesture = useRef<Gesture>({ kind: 'idle' });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   /** The labels the last frame drew, for the pointer to find. */
@@ -169,6 +170,8 @@ export function DiffMap({
     canvas.height = Math.round(size * dpr);
     const { labels } = renderCircularMap(ctx, {
       doc,
+      translate: t,
+      locale: i18n.language,
       layout: drawing.layout,
       lanes: drawing.lanes,
       selection: null,
@@ -189,7 +192,7 @@ export function DiffMap({
       titleFont: TITLE_FONT,
     });
     drawnLabels.current = labels;
-  }, [doc, diff, cutSites, drawing, size, hovered, pointed, hover]);
+  }, [doc, diff, cutSites, drawing, size, hovered, pointed, hover, t, i18n.language]);
 
   useMapWheelRotation(
     canvasRef,
@@ -245,12 +248,15 @@ export function DiffMap({
   };
 
   const exploreDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') {
+      if (e.button === 1) e.preventDefault();
+      return;
+    }
     const pt = point(e);
     pointers.current.set(e.pointerId, pt);
     e.currentTarget.setPointerCapture(e.pointerId);
     if (pointers.current.size === 2) {
       gesture.current = { kind: 'pinch', prev: null };
-      setPanning(false);
       return;
     }
     if (pointers.current.size > 2 || e.button !== 0) return;
@@ -262,7 +268,11 @@ export function DiffMap({
 
   const exploreMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
     const pt = point(e);
-    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, pt);
+    if (!pointers.current.has(e.pointerId)) {
+      setHoverIfNew(hoverAt(pt.x, pt.y));
+      return;
+    }
+    pointers.current.set(e.pointerId, pt);
     const g = gesture.current;
     const { layout } = drawing;
     if (g.kind === 'pinch') {
@@ -286,7 +296,6 @@ export function DiffMap({
     if (g.kind === 'pan') {
       if (Math.hypot(pt.x - g.from.x, pt.y - g.from.y) > CLICK_SLOP) g.moved = true;
       if (g.moved && layout.zoom > 1) {
-        setPanning(true);
         setViewport(panBy(layout.viewport, layout.bounds, pt.x - g.last.x, pt.y - g.last.y));
       }
       g.last = pt;
@@ -296,12 +305,11 @@ export function DiffMap({
   };
 
   const exploreUp = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
-    pointers.current.delete(e.pointerId);
+    if (!pointers.current.delete(e.pointerId)) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
     if (gesture.current.kind === 'pinch' && pointers.current.size >= 2) return;
     gesture.current = { kind: 'idle' };
-    setPanning(false);
   };
 
   const exploreLeave = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -344,15 +352,7 @@ export function DiffMap({
   const picks = onPick !== undefined;
 
   const { layout } = drawing;
-  const zoomed = layout.zoom > 1;
-  // On the Bench nothing is clicked, so a hovered feature is not a link.
-  const cursor = panning
-    ? 'grabbing'
-    : hovered !== null
-      ? 'pointer'
-      : explore && zoomed
-        ? 'grab'
-        : 'default';
+  const cursor = hovered !== null ? 'pointer' : 'default';
 
   const canvas = (
     <canvas

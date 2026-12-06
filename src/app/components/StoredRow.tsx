@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { formatLength } from '@/core';
 import { type DocumentSummary, type ListEntry, sameTag } from '@/storage';
 
@@ -36,6 +37,7 @@ export interface RowActions {
 }
 
 function Row({ doc, actions }: { doc: DocumentSummary; actions: RowActions }) {
+  const { t, i18n } = useTranslation('files');
   const { openIds, renamingId, selected, onSelect } = actions;
   return (
     <li className="recent__item">
@@ -43,7 +45,7 @@ function Row({ doc, actions }: { doc: DocumentSummary; actions: RowActions }) {
         <input
           type="checkbox"
           className="recent__select"
-          aria-label={`Select ${doc.name}`}
+          aria-label={t('row.select', { name: doc.name })}
           checked={selected?.has(doc.id) ?? false}
           onMouseDown={(e) => {
             // A Shift-click would also select the text between the rows.
@@ -59,7 +61,7 @@ function Row({ doc, actions }: { doc: DocumentSummary; actions: RowActions }) {
       {renamingId === doc.id ? (
         <InlineRename
           value={doc.name}
-          label="Document name"
+          label={t('row.docName')}
           className="recent__rename"
           onCommit={(name) => {
             actions.onRename(doc.id, name);
@@ -77,58 +79,65 @@ function Row({ doc, actions }: { doc: DocumentSummary; actions: RowActions }) {
           <span className="recent__name">
             <span className="recent__title-text">{doc.name}</span>
             {openIds.has(doc.id) && (
-              <span className="recent__badge" data-tip="Open in a tab">
-                open
+              <span className="recent__badge" data-tip={t('row.openedTip')}>
+                {t('row.opened')}
               </span>
             )}
             {actions.showTags === true &&
               (doc.tags ?? [])
                 .filter((t) => !(actions.hideTags ?? []).some((h) => sameTag(h, t)))
-                .map((t) => (
-                  <span key={t} className="recent__badge recent__badge--tag" data-tip="Tag">
-                    {t}
+                .map((tag) => (
+                  <span
+                    key={tag}
+                    className="recent__badge recent__badge--tag"
+                    data-tip={t('row.tag')}
+                  >
+                    {tag}
                   </span>
                 ))}
           </span>
           <span className="recent__meta">
-            {formatLength(doc.length, doc.alphabet)},{' '}
-            {doc.alphabet === 'protein' ? 'protein' : doc.topology}, {doc.featureCount} features
+            {t('row.meta', {
+              length: formatLength(doc.length, doc.alphabet, i18n.language),
+              topology: t(doc.alphabet === 'protein' ? 'row.protein' : `row.${doc.topology}`),
+              count: doc.featureCount,
+            })}
             {doc.fileName === null ? '' : `, ${doc.fileName}`}
           </span>
-          <span className="recent__when">{formatWhen(doc.updatedAt)}</span>
+          <span className="recent__when">{formatWhen(doc.updatedAt, t, i18n.language)}</span>
         </button>
       )}
       {doc.kind === 'scratch' && actions.onKeep !== undefined && (
         <button
           type="button"
           className="button button--quiet button--small"
-          data-tip="Keep this document: it stays under Recent files"
+          data-tip={t('row.keepTip')}
           onClick={() => {
             actions.onKeep?.([doc.id]);
           }}
         >
-          Keep
+          {t('row.keep')}
         </button>
       )}
       <button
         type="button"
         className="button button--quiet button--small"
-        data-tip="Give this document a different name"
+        data-tip={t('row.renameTip')}
         onClick={() => {
           actions.onStartRename(doc.id);
         }}
       >
-        Rename
+        {t('row.rename')}
       </button>
       <button
         type="button"
         className="button button--quiet button--small"
-        data-tip="Remove from this browser's storage (Undo for a few seconds)"
+        data-tip={t('row.removeTip')}
         onClick={() => {
           actions.onRemove([doc]);
         }}
       >
-        Remove
+        {t('row.remove')}
       </button>
     </li>
   );
@@ -146,6 +155,7 @@ export function StoredList({
   entries: readonly ListEntry<DocumentSummary>[];
   actions: RowActions;
 }) {
+  const { t } = useTranslation('files');
   const { selected, onSelect } = actions;
   return (
     <ul className="recent__list">
@@ -162,7 +172,10 @@ export function StoredList({
                   <input
                     type="checkbox"
                     className="recent__select"
-                    aria-label={`Select the ${e.rows.length.toString()} products of ${e.parentName}`}
+                    aria-label={t('row.selectProducts', {
+                      count: e.rows.length,
+                      name: e.parentName,
+                    })}
                     checked={ids.every((id) => selected?.has(id) ?? false)}
                     onClick={(ev) => {
                       ev.stopPropagation();
@@ -173,7 +186,7 @@ export function StoredList({
                   />
                 )}
                 <span className="recent__title-text">
-                  {e.rows.length.toString()} products of {e.parentName}
+                  {t('row.products', { count: e.rows.length, name: e.parentName })}
                 </span>
                 <span
                   className="recent__group-actions"
@@ -189,7 +202,7 @@ export function StoredList({
                         actions.onKeep?.(ids);
                       }}
                     >
-                      Keep all
+                      {t('row.keepAll')}
                     </button>
                   )}
                   {actions.onOpenGroup !== undefined && (
@@ -198,28 +211,28 @@ export function StoredList({
                       className="button button--quiet button--small"
                       data-tip={
                         capped
-                          ? `Opens the first ${limit.toString()} of the ${e.rows.length.toString()} products, in the order shown`
-                          : 'Open every product, each in a tab'
+                          ? t('row.openFirstTip', { limit, count: e.rows.length })
+                          : t('row.openAllTip')
                       }
                       onClick={() => {
                         actions.onOpenGroup?.(e.rows);
                       }}
                     >
                       {capped
-                        ? `Open first ${limit.toString()} of ${e.rows.length.toString()}`
-                        : 'Open all'}
+                        ? t('row.openFirst', { limit, count: e.rows.length })
+                        : t('row.openAll')}
                     </button>
                   )}
                   {actions.onTagGroup !== undefined && (
                     <button
                       type="button"
                       className="button button--quiet button--small"
-                      data-tip={`Tag these products "${e.parentName}" (the tag is made if it is not there)`}
+                      data-tip={t('row.tagProducts', { name: e.parentName })}
                       onClick={() => {
                         actions.onTagGroup?.(e.rows, e.parentName);
                       }}
                     >
-                      Tag family
+                      {t('row.tagFamily')}
                     </button>
                   )}
                   <button
@@ -229,7 +242,7 @@ export function StoredList({
                       actions.onRemove(e.rows);
                     }}
                   >
-                    Remove all
+                    {t('row.removeAll')}
                   </button>
                 </span>
               </summary>

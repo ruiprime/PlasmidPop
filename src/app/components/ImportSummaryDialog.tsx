@@ -1,12 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef } from 'react';
 
 import { editorStore } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
-
-/** The line a count gets: "1 document", "212 documents". */
-function documents(n: number): string {
-  return `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`;
-}
 
 /**
  * What opening several files, or a ZIP of them, came to (#213): how many
@@ -15,6 +11,7 @@ function documents(n: number): string {
  * seeing only the last of them would hide all of that.
  */
 export function ImportSummaryDialog() {
+  const { t } = useTranslation('files');
   const { importSummary } = useEditorState();
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -42,20 +39,28 @@ export function ImportSummaryDialog() {
         aria-labelledby="import-summary-title"
       >
         <h2 id="import-summary-title" className="dialog__title">
-          Opened {source}
+          {t('summary.title', {
+            source:
+              importSummary.sourceCount === undefined
+                ? source
+                : t('summary.files', { count: importSummary.sourceCount }),
+          })}
         </h2>
         <p className="dialog__body">
-          {documents(opened)} opened
-          {alreadyOpen > 0 && `, ${alreadyOpen.toLocaleString()} already open`}
-          {skipped.length > 0 && `, ${skipped.length.toLocaleString()} skipped`}.
+          {t('summary.opened', { count: opened })}
+          {alreadyOpen > 0 && t('summary.already', { count: alreadyOpen })}
+          {skipped.length > 0 && t('summary.skippedCount', { count: skipped.length })}
+          {t('summary.period')}
         </p>
         {skipped.length > 0 && (
           <>
-            <h3>Skipped</h3>
-            <ul className="import-summary__list" aria-label="Skipped files">
+            <h3>{t('summary.skipped')}</h3>
+            <ul className="import-summary__list" aria-label={t('summary.skippedFiles')}>
               {skipped.map((s) => (
                 <li key={s.name}>
-                  <strong>{s.name}</strong>: {s.reason}
+                  <strong>{s.name}</strong>:{' '}
+                  {s.display === undefined ? s.reason : t(s.display.key, s.display.values ?? {})}
+                  {s.display?.formats && ' ' + t('error.acceptedFormats')}
                 </li>
               ))}
             </ul>
@@ -63,8 +68,8 @@ export function ImportSummaryDialog() {
         )}
         {warnings.length > 0 && (
           <>
-            <h3>Warnings</h3>
-            <ul className="import-summary__list" aria-label="Warnings">
+            <h3>{t('summary.warnings')}</h3>
+            <ul className="import-summary__list" aria-label={t('summary.warnings')}>
               {warnings.map((w, i) => (
                 <li key={`${w.name}-${i}`}>
                   <strong>{w.name}</strong>
@@ -87,7 +92,7 @@ export function ImportSummaryDialog() {
               editorStore.dismissImportSummary();
             }}
           >
-            Close
+            {t('summary.close')}
           </button>
         </div>
       </div>

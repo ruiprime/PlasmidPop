@@ -1,10 +1,12 @@
-import { type SeqDocument, describeBands } from '@/core';
+import { Trans, useTranslation } from 'react-i18next';
+import { type SeqDocument } from '@/core';
 
 import { editorStore } from '../state/editorStore';
 import { useGelOptions } from '../state/useGel';
 import { useEditorState } from '../state/useEditorStore';
 import { DigestFragments } from './DigestFragments';
 import { type EnzymeList, gelSentence } from './enzymeList';
+import { bandSizes } from './gelText';
 import { Gel } from './Gel';
 
 /** Chips drawn before "and N more": every enzyme of a big table can be ticked. */
@@ -15,6 +17,7 @@ const GEL_SCALE = 1.5;
 
 /** The ticked enzymes, each with its ×, so a digest is changed where it is read. */
 function TickedChips({ list }: { readonly list: EnzymeList }) {
+  const { t } = useTranslation('digest');
   const { shownEnzymes } = useEditorState();
   const names = [...shownEnzymes].sort((a, b) => a.localeCompare(b));
   const cutting = new Set(list.tickedGroups.map((g) => g.name));
@@ -23,7 +26,7 @@ function TickedChips({ list }: { readonly list: EnzymeList }) {
   };
   return (
     <div className="dig-chips">
-      <ul className="dig-chips__list" aria-label="Ticked enzymes">
+      <ul className="dig-chips__list" aria-label={t('tickedEnzymes')}>
         {names.slice(0, MAX_CHIPS).map((name) => (
           <li
             key={name}
@@ -31,19 +34,15 @@ function TickedChips({ list }: { readonly list: EnzymeList }) {
           >
             <span
               className="dig-chip__name"
-              data-tip={
-                list.ready && !cutting.has(name)
-                  ? `${name} does not cut this DNA, or every site is blocked by its methylation`
-                  : undefined
-              }
+              data-tip={list.ready && !cutting.has(name) ? t('idleEnzyme', { name }) : undefined}
             >
               {name}
             </span>
             <button
               type="button"
               className="dig-chip__x"
-              aria-label={`Untick ${name}`}
-              data-tip={`Untick ${name}`}
+              aria-label={t('untickName', { name })}
+              data-tip={t('untickName', { name })}
               onClick={() => {
                 untick(name);
               }}
@@ -54,18 +53,18 @@ function TickedChips({ list }: { readonly list: EnzymeList }) {
         ))}
       </ul>
       {names.length > MAX_CHIPS && (
-        <span className="dnote">and {(names.length - MAX_CHIPS).toLocaleString()} more</span>
+        <span className="dnote">{t('andMore', { count: names.length - MAX_CHIPS })}</span>
       )}
       {names.length > 1 && (
         <button
           type="button"
           className="link"
-          data-tip="Untick every enzyme"
+          data-tip={t('untickAllTip')}
           onClick={() => {
             editorStore.setShownEnzymes([]);
           }}
         >
-          Untick all
+          {t('untickAll')}
         </button>
       )}
     </div>
@@ -90,6 +89,7 @@ export function DigestPage({
   readonly onEnzymes: () => void;
 }) {
   const gel = useGelOptions();
+  const { t } = useTranslation('digest');
   const { shownEnzymes } = useEditorState();
   const { ready, fragments, ticked, tickedGroups, lanes } = list;
   // With nothing ticked there is nothing to digest with: the page is shown
@@ -97,24 +97,21 @@ export function DigestPage({
   if (shownEnzymes.size === 0) {
     return (
       <>
-        {!ready && <p className="panel__note">Scanning for restriction sites…</p>}
+        {!ready && <p className="panel__note">{t('scanning')}</p>}
         {ready && (
           <p className="panel__note">
-            Nothing is ticked, so there is no digest.{' '}
-            <button type="button" className="link" onClick={onEnzymes}>
-              Tick enzymes
-            </button>{' '}
-            in the list first.
+            <Trans
+              ns="digest"
+              i18nKey="chooseEnzymes"
+              components={{ choose: <button type="button" className="link" onClick={onEnzymes} /> }}
+            />
           </p>
         )}
-        <fieldset className="dig-ws dig-ws--off" disabled aria-label="Digest">
-          <p className="panel__note panel__note--quiet">
-            The enzymes ticked, their digest on a gel, and each piece it cuts, with its ends and
-            features and a button to put it on the shelf.
-          </p>
+        <fieldset className="dig-ws dig-ws--off" disabled aria-label={t('digest')}>
+          <p className="panel__note panel__note--quiet">{t('digestIntro')}</p>
           <label className="toggle">
             <input type="checkbox" checked={false} readOnly />
-            Partial digest
+            {t('partial')}
           </label>
         </fieldset>
       </>
@@ -129,8 +126,11 @@ export function DigestPage({
             <Gel lanes={lanes} scale={GEL_SCALE} />
             {lanes.length > 1 && (
               <p className="panel__note panel__note--quiet" data-testid="gel-singles">
-                Beside it, each alone:{' '}
-                {tickedGroups.map((g) => `${g.name} ${describeBands(g.profile)}`).join('; ')}.
+                {t('singles', {
+                  lanes: tickedGroups
+                    .map((g) => `${g.name} ${bandSizes(g.profile, t)}`)
+                    .join(t('listSeparator')),
+                })}
               </p>
             )}
             {/* The pieces are one thing, the lane is another: a digest of
@@ -139,7 +139,7 @@ export function DigestPage({
               className={`panel__note${ticked.misleading ? ' panel__note--warn' : ''}`}
               data-testid="gel-reading"
             >
-              {gelSentence(ticked, gel)}
+              {gelSentence(ticked, gel, t)}
             </p>
           </div>
         )}

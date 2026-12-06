@@ -7,7 +7,8 @@ import { editorStore } from '../state/editorStore';
 import { PHONE_QUERY, VIEW_MENU_QUERY } from '../state/layout';
 import { useEditorState } from '../state/useEditorStore';
 import { useViewShortcuts } from '../state/useViewShortcuts';
-import { Toolbar } from './Toolbar';
+import { EditBar } from './EditBar';
+import { PhoneShell } from './PhoneShell';
 
 const PLASMID = SeqDocument.create({
   name: 'pTest',
@@ -15,11 +16,11 @@ const PLASMID = SeqDocument.create({
   topology: 'circular',
 });
 
-/** The toolbar and the Alt shortcuts over whatever document is in front, as the app has them. */
+/** The edit bar and the Alt shortcuts over the active document. */
 function Bar() {
   const state = useEditorState();
   useViewShortcuts();
-  return <Toolbar doc={state.history?.present ?? null} />;
+  return state.history === null ? null : <EditBar doc={state.history.present} />;
 }
 
 /** Answers the media queries named in `matching` and no others. */
@@ -95,10 +96,27 @@ describe('the view switch below 900 px is a menu (#495)', () => {
     expect(screen.queryByRole('menu', { name: 'View' })).toBeNull();
     expect(screen.getByRole('button', { name: 'View: Map' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View: Map' }));
-    expect(screen.getByRole('menuitemradio', { name: /^Map/ })).toHaveAttribute(
+    expect(screen.getByRole('menuitemradio', { name: 'Map' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
+  });
+
+  it('omits shortcut hints after the view cycling key is unbound', () => {
+    render(<Bar />);
+    try {
+      act(() => {
+        editorStore.setKeyBinding('toggle-sidebar', 'alt+KeyV');
+      });
+      const button = screen.getByRole('button', { name: 'View: Both' });
+      expect(button).toHaveAttribute('data-tip', 'View: Both');
+      fireEvent.click(button);
+      expect(screen.queryByText(/steps through the three/)).toBeNull();
+    } finally {
+      act(() => {
+        editorStore.resetKeyBindings();
+      });
+    }
   });
 
   it('draws a different icon for each view', () => {
@@ -184,10 +202,12 @@ describe('the view switch from 900 px up is the three-way control (#495)', () =>
 });
 
 describe('the phone keeps its own tabs (#495)', () => {
-  it('has neither the control nor the menu in its toolbar', () => {
+  it('offers Map and Sequence as pane tabs', () => {
     mockMedia([PHONE_QUERY, VIEW_MENU_QUERY]);
     open();
-    render(<Bar />);
+    render(<PhoneShell doc={PLASMID} />);
+    expect(screen.getByRole('tab', { name: 'Sequence' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Map' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^View:/ })).toBeNull();
   });

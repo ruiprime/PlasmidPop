@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import { isTextTarget } from '../keys';
@@ -7,6 +8,7 @@ import './help.css';
 
 /** The "?" at the right end of the toolbar; opens the user guide. `?` anywhere outside a text field does too. */
 export function HelpButton() {
+  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   /** The page `openGuide` asked for; undefined is the guide from the top. */
   const [page, setPage] = useState<string | undefined>(undefined);
@@ -46,10 +48,10 @@ export function HelpButton() {
         ref={buttonRef}
         type="button"
         className="help-button"
-        aria-label="Help"
+        aria-label={t('help')}
         aria-haspopup="dialog"
         aria-expanded={open}
-        data-tip="Open the guide (?)"
+        data-tip={t('guideTip')}
         onClick={() => {
           setPage(undefined);
           setOpen(true);

@@ -8,7 +8,6 @@ import {
   type Segment,
   type SeqDocument,
   cutLabel,
-  describeEnds,
   deletionThatTook,
   featureLength,
   rangePieces,
@@ -18,6 +17,7 @@ import {
   wrapPosition,
 } from '@/core';
 
+import { type MapTranslate, describeMapEnds } from '../mapText';
 import { type DrawingContext } from '../drawingContext';
 import { isTransparent } from '../svg/svgContext';
 import { contrastingText, featureColor } from '../featureColors';
@@ -59,6 +59,8 @@ export interface CircularTheme {
 
 export interface CircularRenderParams {
   readonly doc: SeqDocument;
+  readonly translate?: MapTranslate;
+  readonly locale?: string;
   readonly layout: CircularLayout;
   readonly lanes: LaneAssignment;
   readonly selection: Range | null;
@@ -265,7 +267,7 @@ function rulerTicks(p: CircularRenderParams, m: MapMetrics): RulerTick[] {
     const cos = Math.cos(a);
     out.push({
       position: pos,
-      text: pos === 0 ? '1' : pos.toLocaleString(),
+      text: pos === 0 ? '1' : pos.toLocaleString(p.locale),
       x: at.x,
       y: at.y + (inside ? 2 : Math.sin(a) < -0.9 ? -2 : 0),
       align: inside || Math.abs(cos) < 0.2 ? 'center' : cos > 0 ? 'left' : 'right',
@@ -974,13 +976,13 @@ export function fitCutLabel(
 const HIDDEN_LIST_MAX = 12;
 
 /** The tooltip of the `+N labels not shown` line: what was left out, one per line. */
-export function hiddenLabelsTip(names: readonly string[]): string {
+export function hiddenLabelsTip(names: readonly string[], t?: MapTranslate): string {
   const shown = names.slice(0, HIDDEN_LIST_MAX);
   const more = names.length - shown.length;
   return [
-    'Labels not shown:',
+    t?.('hiddenTitle') ?? 'Labels not shown:',
     ...shown,
-    ...(more > 0 ? [`and ${more.toLocaleString()} more`] : []),
+    ...(more > 0 ? [t?.('more', { count: more }) ?? `and ${more.toLocaleString()} more`] : []),
   ].join('\n');
 }
 
@@ -1125,10 +1127,11 @@ function drawLabels(
     ctx.font = p.titleFont;
     const nameWidth = ctx.measureText(doc.name).width;
     ctx.font = p.sansFont;
-    const ends = doc.topology === 'linear' && doc.ends !== null ? describeEnds(doc.ends) : '';
+    const ends =
+      doc.topology === 'linear' && doc.ends !== null ? describeMapEnds(doc.ends, p.translate) : '';
     const width = Math.max(
       nameWidth,
-      ctx.measureText(`${doc.length.toLocaleString()} bp`).width,
+      ctx.measureText(`${doc.length.toLocaleString(p.locale)} bp`).width,
       ctx.measureText(ends).width,
     );
     obstacles.push({
@@ -1215,7 +1218,7 @@ function drawLabels(
   const loudCuts = new Set<number>();
   for (const s of p.cutSites) if (stressed?.has(s.enzyme) === true) loudCuts.add(s.cut);
   for (const [cut, names] of cutsByPosition) {
-    const text = `${names.join(', ')} (${cutLabel(cut, doc.length, doc.topology).toLocaleString()})`;
+    const text = `${names.join(', ')} (${cutLabel(cut, doc.length, doc.topology).toLocaleString(p.locale)})`;
     const rarity = Math.min(...names.map((n) => cutsPerEnzyme.get(n) ?? 1));
     const rank =
       RANK_CUT + 1e6 - Math.min(rarity, 1e3) * 1e3 + (loudCuts.has(cut) ? RANK_HIGHLIGHT : 0);
@@ -1391,7 +1394,7 @@ function drawLabels(
           ctx,
           p,
           m,
-          `${names.join(', ')} (${cutLabel(p.hoveredCut, doc.length, doc.topology).toLocaleString()})`,
+          `${names.join(', ')} (${cutLabel(p.hoveredCut, doc.length, doc.topology).toLocaleString(p.locale)})`,
           layout.angleOf(p.hoveredCut),
           theme.cutSite,
           layout.pointAt(p.hoveredCut, layout.radius - 6),
@@ -1429,7 +1432,9 @@ function drawDroppedCount(
   dropped: number,
 ): LabelBox | null {
   if (dropped <= 0) return null;
-  const text = `+${dropped.toLocaleString()} label${dropped === 1 ? '' : 's'} not shown`;
+  const text =
+    p.translate?.('labelsHidden', { count: dropped }) ??
+    `+${dropped.toLocaleString()} label${dropped === 1 ? '' : 's'} not shown`;
   ctx.font = p.sansFont;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -1486,8 +1491,8 @@ function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   ctx.fillStyle = theme.inkMuted;
   // The length with its topology, as a readout (#221); the bare length when
   // that does not fit, and nothing when neither does.
-  const bare = `${doc.length.toLocaleString()} bp`;
-  const length = `${bare} ${doc.topology}`;
+  const bare = `${doc.length.toLocaleString(p.locale)} bp`;
+  const length = `${bare} ${p.translate?.(doc.topology) ?? doc.topology}`;
   const lengthY = title === null ? y : y + 9;
   if (!detail && ctx.measureText(length).width <= maxWidth) {
     ctx.fillText(length, x, lengthY);
@@ -1497,7 +1502,7 @@ function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   // A linear molecule's ends under its length, left end first, in the words
   // the toolbar uses. Whole or not at all, like the title.
   if (doc.topology === 'linear' && doc.ends !== null) {
-    const ends = describeEnds(doc.ends);
+    const ends = describeMapEnds(doc.ends, p.translate);
     if (ctx.measureText(ends).width <= maxWidth) {
       ctx.fillText(ends, x, lengthY + fontSizeOf(p.sansFont) * 1.4);
     }
@@ -1718,25 +1723,37 @@ export function featureAtLane(
  * deletion that took features whole says how many, since it is what stands
  * for them on the ring.
  */
-export function describeChange(target: ChangeTarget, edits: DocumentDiff): string | null {
-  const bp = (n: number): string => `${n.toLocaleString()} bp`;
+export function describeChange(
+  target: ChangeTarget,
+  edits: DocumentDiff,
+  t?: MapTranslate,
+  locale?: string,
+): string | null {
+  const bp = (n: number): string => `${n.toLocaleString(locale)} bp`;
   if (target.kind === 'mark') {
     const mark = edits.marks[target.index];
     if (mark === undefined) return null;
     const n = mark.end - mark.start;
+    if (t) return t(mark.kind === 'inserted' ? 'inserted' : 'changed', { length: bp(n) });
     return mark.kind === 'inserted' ? `${bp(n)} inserted` : `${bp(n)} changed`;
   }
   if (target.kind === 'deletion') {
     const deletion = edits.deletions[target.index];
     if (deletion === undefined) return null;
     const took = tookAt(edits, deletion);
+    if (t)
+      return t(took === 0 ? 'deleted' : 'deletedFeatures', {
+        length: bp(deletion.count),
+        count: took,
+      });
     const features =
       took === 0 ? '' : `, with ${took.toLocaleString()} feature${took === 1 ? '' : 's'}`;
     return `${bp(deletion.count)} deleted${features}`;
   }
   const feature = edits.featuresRemoved.get(target.featureId);
   if (feature === undefined) return null;
-  return `${feature.name.trim() === '' ? feature.type : feature.name} removed`;
+  const name = feature.name.trim() === '' ? feature.type : feature.name;
+  return t?.('removed', { name }) ?? `${name} removed`;
 }
 
 /** How many removed features the deletion at this boundary took whole. */
@@ -1757,7 +1774,7 @@ function drawChangeLabel(ctx: DrawingContext, p: CircularRenderParams, m: MapMet
   const target = p.hoveredChange ?? null;
   if (target === null || edits === null || doc.length === 0) return;
   if (p.hoveredFeatureId !== null || p.hoveredCut !== null) return;
-  const text = describeChange(target, edits);
+  const text = describeChange(target, edits, p.translate, p.locale);
   if (text === null) return;
   let angle: number;
   let start: { x: number; y: number };

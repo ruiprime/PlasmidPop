@@ -1,5 +1,7 @@
-import { type DigestProfile, bandProblems, describeBands } from '@/core';
+import { useTranslation } from 'react-i18next';
+import { type DigestProfile } from '@/core';
 
+import { bandSizes, gelProblems } from './gelText';
 import { useGelOptions } from '../state/useGel';
 
 /**
@@ -14,7 +16,8 @@ export function BandLine({ profile }: { readonly profile: DigestProfile | null }
 }
 
 function BandLineOf({ profile }: { readonly profile: DigestProfile }) {
-  const problems = bandProblems(profile, useGelOptions());
+  const { t } = useTranslation('digest');
+  const problems = gelProblems(profile, useGelOptions(), t);
   // A single cutter gives one band and no warning: it linearises the
   // plasmid, which is what it is for. The mark is for a lane that hides
   // something, not for one with nothing to say.
@@ -22,13 +25,12 @@ function BandLineOf({ profile }: { readonly profile: DigestProfile }) {
   return (
     <span
       className={`enzyme-row__bands${clear ? '' : ' enzyme-row__bands--muddy'}`}
-      data-tip={
-        clear
-          ? `On a gel: ${describeBands(profile, 12)}`
-          : `On a gel: ${describeBands(profile, 12)} — ${problems.join('; ')}`
-      }
+      data-tip={t('gelTip', {
+        sizes: bandSizes(profile, t, 12),
+        problems: clear ? '' : ` — ${problems.join(t('listSeparator'))}`,
+      })}
     >
-      {describeBands(profile)}
+      {bandSizes(profile, t)}
       {clear ? '' : ' ⚠'}
     </span>
   );

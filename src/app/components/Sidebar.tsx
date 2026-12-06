@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type KeyboardEvent, useRef } from 'react';
 
 import { type SeqDocument } from '@/core';
@@ -25,19 +26,6 @@ interface Props {
   readonly doc: SeqDocument;
 }
 
-const LABELS: Readonly<Record<SidebarTab, string>> = {
-  features: 'Features',
-  protein: 'Protein',
-  orfs: 'ORFs',
-  translate: 'Translate',
-  primers: 'Primers',
-  enzymes: 'Enzymes',
-  crispr: 'CRISPR',
-  cloning: 'Cloning',
-  align: 'Align',
-  history: 'History',
-};
-
 /**
  * The panels, behind the tab rail on the window's outer edge. The rail is
  * always there; the panel beside it is not. Clicking the tab that is open
@@ -47,6 +35,7 @@ const LABELS: Readonly<Record<SidebarTab, string>> = {
  * hiding it.
  */
 export function Sidebar({ doc }: Props) {
+  const { t } = useTranslation('common');
   const { sidebarTab, sidebarOpen, workspace } = useEditorState();
   // A workspace (items 107 and 129) stands in the panel's place, in a column
   // of its own: the sidebar is then its rail alone, with its tab lit. The
@@ -95,13 +84,13 @@ export function Sidebar({ doc }: Props) {
       <div
         className={`sidebar__tabs${iconsOnly && !stacked ? ' sidebar__tabs--icons' : ''}`}
         role="tablist"
-        aria-label="Sidebar"
+        aria-label={t('sidebar')}
         aria-orientation={stacked ? 'horizontal' : 'vertical'}
         ref={rail}
         onKeyDown={onKeyDown}
       >
         {tabs.map((tab) => {
-          const label = LABELS[tab];
+          const label = t(tab === 'protein' ? 'proteinTab' : tab);
           const active = sidebarOpen && sidebarTab === tab;
           return (
             <button
@@ -115,8 +104,8 @@ export function Sidebar({ doc }: Props) {
               tabIndex={tab === sidebarTab ? 0 : -1}
               data-tip={
                 active
-                  ? `Hide the panel (${sidebarKey}); ${prevKey} and ${nextKey} step through the tabs`
-                  : `Show ${label}`
+                  ? t('hidePanelTip', { sidebarKey, prevKey, nextKey })
+                  : t('showPanel', { label })
               }
               className={`sidebar__tab${active ? ' sidebar__tab--active' : ''}`}
               onClick={() => {

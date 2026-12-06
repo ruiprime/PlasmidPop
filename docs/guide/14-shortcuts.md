@@ -105,16 +105,17 @@ it has.
 
 ## Map
 
-| Input                         | Action                 |
-| ----------------------------- | ---------------------- |
-| Wheel over the map            | Rotate the map         |
-| Pinch on a touch screen       | Zoom about the fingers |
-| Double-click a feature        | Zoom to fit it         |
-| Double-click elsewhere        | Zoom in one step       |
-| Drag empty space, middle-drag | Pan when zoomed in     |
+| Input                            | Action                  |
+| -------------------------------- | ----------------------- |
+| Wheel over the map               | Rotate the map          |
+| Drag along the backbone          | Select a range of bases |
+| Pinch on a touch screen          | Zoom about the fingers  |
+| Drag empty space with one finger | Pan when zoomed in      |
+| Double-click a feature           | Zoom to fit it          |
+| Double-click elsewhere           | Zoom in one step        |
 
-The Bench's product map takes the same, and a drag anywhere on it pans,
-since there is nothing on it to select.
+The Bench's product map also supports rotation and zoom. On a touch screen,
+drag anywhere on the zoomed product map with one finger to pan it.
 
 ## Panes
 

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 
 import { analytics } from '../analytics';
@@ -31,6 +32,7 @@ const CHOICES: readonly { baseline: EditsBaseline; title: string }[] = [
  * one marked change to the next.
  */
 export function EditsMenu() {
+  const { t } = useTranslation('common');
   const state = useEditorState();
   const { savedDoc, origin, compared, history } = state;
   const editsBaseline = effectiveEditsBaseline(state);
@@ -75,12 +77,12 @@ export function EditsMenu() {
         type="button"
         className="button"
         data-tip={`${status}. Click to choose what changes are measured from; ${editsKey} turns the marks off and on.`}
-        aria-label="Edits"
+        aria-label={t('edits')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon="edits">Edits</ToolbarContent>
+        <ToolbarContent icon="edits">{t('edits')}</ToolbarContent>
         {on && summary !== '' && (
           <span className="edits__dot" data-tip={summary}>
             {' '}

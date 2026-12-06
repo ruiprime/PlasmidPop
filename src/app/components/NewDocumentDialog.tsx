@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import { editorStore } from '../state/editorStore';
@@ -24,6 +25,7 @@ export function NewDocumentDialog() {
 }
 
 function NewDocumentForm() {
+  const { t } = useTranslation('files');
   const [name, setName] = useState('Untitled');
   const [topology, setTopology] = useState(lastTopology);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -57,11 +59,11 @@ function NewDocumentForm() {
         }}
       >
         <h2 id="new-document-title" className="dialog__title">
-          New sequence
+          {t('new.title')}
         </h2>
         <div className="dialog__body new-document">
           <label className="panel__field new-document__name">
-            <span>Name</span>
+            <span>{t('new.name')}</span>
             <input
               ref={nameRef}
               className="panel__search"
@@ -72,18 +74,18 @@ function NewDocumentForm() {
               }}
             />
           </label>
-          <div className="segmented" role="group" aria-label="Kind of sequence">
-            {(['linear', 'circular', 'protein'] as const).map((t) => (
+          <div className="segmented" role="group" aria-label={t('new.kind')}>
+            {(['linear', 'circular', 'protein'] as const).map((kind) => (
               <button
-                key={t}
+                key={kind}
                 type="button"
-                className={`segmented__button${topology === t ? ' segmented__button--active' : ''}`}
-                aria-pressed={topology === t}
+                className={`segmented__button${topology === kind ? ' segmented__button--active' : ''}`}
+                aria-pressed={topology === kind}
                 onClick={() => {
-                  setTopology(t);
+                  setTopology(kind);
                 }}
               >
-                {t === 'linear' ? 'Linear' : t === 'circular' ? 'Circular' : 'Protein'}
+                {t(`new.${kind}`)}
               </button>
             ))}
           </div>
@@ -96,10 +98,10 @@ function NewDocumentForm() {
               editorStore.dismissNewDocument();
             }}
           >
-            Cancel
+            {t('new.cancel')}
           </button>
           <button type="submit" className="button button--primary">
-            Create
+            {t('new.create')}
           </button>
         </div>
       </form>

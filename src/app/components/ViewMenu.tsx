@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { analytics } from '../analytics';
 import { editorStore } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
@@ -13,29 +14,31 @@ import { VIEWS } from './viewChoices';
  * through them as it does beside the three-way control.
  */
 export function ViewMenu() {
+  const { t } = useTranslation('common');
   const { view } = useEditorState();
   const { open, toggle, close, ref } = useMenu();
   const viewKey = useBindingLabel('cycle-view');
   const current = VIEWS.find((v) => v.mode === view) ?? VIEWS[0];
   if (current === undefined) return null;
+  const label = t('viewChoice', { view: t(current.mode) });
 
   return (
     <div className="menu view-menu" ref={ref}>
       <button
         type="button"
-        className="button"
-        data-tip={`View: ${current.label}. Click to choose; ${viewKey} steps through the three`}
-        aria-label={`View: ${current.label}`}
+        className="button button--small"
+        data-tip={viewKey ? t('viewChoiceTip', { view: t(current.mode), key: viewKey }) : label}
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon={current.icon}>{current.label}</ToolbarContent>{' '}
+        <ToolbarContent icon={current.icon}>{t(current.mode)}</ToolbarContent>{' '}
         <span className="button__caret">▾</span>
       </button>
       {open && (
-        <div className="menu__list" role="menu" aria-label="View">
-          {VIEWS.map(({ mode, label }) => (
+        <div className="menu__list" role="menu" aria-label={t('view')}>
+          {VIEWS.map(({ mode }) => (
             <button
               key={mode}
               type="button"
@@ -48,12 +51,18 @@ export function ViewMenu() {
                 editorStore.setView(mode);
               }}
             >
-              <span>{label}</span>
-              <span className="menu__shortcut">{view === mode ? '✓' : ''}</span>
+              <span>{t(mode)}</span>
+              <span className="menu__shortcut" aria-hidden="true">
+                {view === mode ? '✓' : ''}
+              </span>
             </button>
           ))}
-          <div className="menu__separator" />
-          <p className="view-menu__note">{viewKey} steps through the three</p>
+          {viewKey && (
+            <>
+              <div className="menu__separator" />
+              <p className="view-menu__note">{t('viewTip', { key: viewKey })}</p>
+            </>
+          )}
         </div>
       )}
     </div>

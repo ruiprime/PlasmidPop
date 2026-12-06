@@ -37,9 +37,11 @@
   "dependencies": {
     "dexie": "^4.4.7",
     "fflate": "^0.8.3",
+    "i18next": "^26.3.6",
     "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "^17.0.9",
     "svg2pdf.js": "^2.9.0",
     "xz-decompress": "^0.2.3"
   },

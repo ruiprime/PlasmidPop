@@ -88,9 +88,8 @@ SVG export.
 
 ## Whole-sequence operations
 
-In the edit bar (on a narrow window **Set origin here** and **Make
-circular** / **Make linear** are behind its **More ▾** button, with Style and
-Case):
+The edit bar contains the whole-sequence operations. On a narrow edit bar,
+**More ▾** holds **Set origin here** along with **Style** and **Case**.
 
 - **Reverse complement** flips the entire molecule. Features move to the
   opposite strand at the mirrored position. A linear molecule with sticky

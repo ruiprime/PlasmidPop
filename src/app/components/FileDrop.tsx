@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useRef, useState } from 'react';
 
 import { pickerAccept } from '../pickerAccept';
@@ -22,6 +23,7 @@ export function FileDrop({
   readonly busy: boolean;
   readonly onFile: (file: File | undefined) => void;
 }) {
+  const { t } = useTranslation('files');
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
@@ -63,7 +65,7 @@ export function FileDrop({
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {busy ? 'Reading…' : 'Choose file…'}
+        {t(busy ? 'fileDrop.reading' : 'fileDrop.choose')}
       </button>
       <span className="enzyme-import__hint">{hint}</span>
     </div>

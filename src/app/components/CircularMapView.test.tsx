@@ -126,12 +126,14 @@ describe('CircularMapView', () => {
 
   it('clears the selection when empty space is clicked', () => {
     const canvas = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     act(() => {
       editorStore.setSelection({ start: 10, end: 20 });
     });
     expect(editorStore.getState().selection).not.toBeNull();
-    fireEvent.pointerDown(canvas, EMPTY);
-    fireEvent.pointerUp(canvas, EMPTY);
+    const blank = { ...EMPTY, clientY: 30, pointerType: 'mouse' };
+    fireEvent.pointerDown(canvas, blank);
+    fireEvent.pointerUp(canvas, blank);
     expect(editorStore.getState().selection).toBeNull();
   });
 
@@ -158,15 +160,48 @@ describe('CircularMapView', () => {
     expect(canvas.style.cursor).not.toBe('pointer');
   });
 
-  it('keeps the selection when empty space is dragged to pan', () => {
+  it.each([
+    ['left', 0, 1],
+    ['middle', 1, 4],
+  ] as const)(
+    'keeps the zoomed arc and selection in place during a %s mouse drag',
+    (_, button, buttons) => {
+      const canvas = setup();
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+      const id = editorStore.getState().documentId;
+      const before = recallView(id).map;
+      expect(before?.viewport.zoom).toBeGreaterThan(1);
+      act(() => {
+        editorStore.setSelection({ start: 10, end: 20 });
+      });
+      const start = { ...EMPTY, clientY: 30, pointerType: 'mouse', button, buttons };
+      const end = { ...start, clientX: 340, clientY: 50 };
+      fireEvent.pointerDown(canvas, start);
+      fireEvent.pointerMove(canvas, end);
+      expect(canvas.style.cursor).not.toMatch(/grab/);
+      expect(recallView(id).map).toEqual(before);
+      fireEvent.pointerUp(canvas, { ...end, buttons: 0 });
+      expect(recallView(id).map).toEqual(before);
+      expect(editorStore.getState().selection).toEqual({ start: 10, end: 20 });
+    },
+  );
+
+  it('still pans the zoomed arc with one finger on empty space', () => {
     const canvas = setup();
-    act(() => {
-      editorStore.setSelection({ start: 10, end: 20 });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const id = editorStore.getState().documentId;
+    const before = recallView(id).map?.viewport;
+    if (before === undefined) throw new Error('map view was not remembered');
+    const start = { ...EMPTY, clientY: 30, pointerType: 'touch' };
+    const end = { ...start, clientX: 340, clientY: 50 };
+    fireEvent.pointerDown(canvas, start);
+    fireEvent.pointerMove(canvas, end);
+    fireEvent.pointerUp(canvas, end);
+    expect(recallView(id).map?.viewport).toEqual({
+      ...before,
+      panX: before.panX + 40,
+      panY: before.panY + 20,
     });
-    fireEvent.pointerDown(canvas, EMPTY);
-    fireEvent.pointerMove(canvas, { ...EMPTY, clientX: 340 });
-    fireEvent.pointerUp(canvas, { ...EMPTY, clientX: 340 });
-    expect(editorStore.getState().selection).toEqual({ start: 10, end: 20 });
   });
 });
 

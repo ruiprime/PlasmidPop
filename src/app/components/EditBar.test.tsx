@@ -32,7 +32,7 @@ describe('EditBar (#292)', () => {
     expect(screen.getByRole('button', { name: 'Add feature' })).toBeInTheDocument();
   });
 
-  it('has Style, Case, Set origin and Make linear in the More group, which More opens', () => {
+  it('has Style, Case and Set origin in the More group, which More opens', () => {
     render(<EditBar doc={doc} />);
     const more = screen.getByRole('button', { name: /More/ });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -40,12 +40,29 @@ describe('EditBar (#292)', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true');
     const items = document.querySelector('.editbar__more-items');
     expect(items).not.toBeNull();
-    for (const name of [/Style/, /Case/, 'Set origin here', 'Make linear']) {
+    for (const name of [/Style/, /Case/, 'Set origin here']) {
       expect(
         [...(items?.querySelectorAll('button') ?? [])].some((b) =>
           typeof name === 'string' ? b.textContent === name : name.test(b.textContent),
         ),
       ).toBe(true);
     }
+  });
+
+  it('places the view switch and Cut sites between Make linear and Find', () => {
+    render(<EditBar doc={doc} />);
+    const topology = screen.getByRole('button', { name: 'Make linear' });
+    const views = screen.getByRole('group', { name: 'View' });
+    const cuts = screen.getByRole('button', { name: 'Cut sites' });
+    expect(topology.closest('.editbar__more')).toBeNull();
+    expect(topology.nextElementSibling).toBe(views);
+    expect(views.nextElementSibling).toBe(cuts);
+    expect(cuts.parentElement?.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Find…' }),
+    );
+    const before = editorStore.getState().showCutSites;
+    fireEvent.click(cuts);
+    expect(editorStore.getState().showCutSites).toBe(!before);
+    expect(cuts).toHaveAttribute('aria-pressed', String(!before));
   });
 });

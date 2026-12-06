@@ -175,8 +175,8 @@ export function assertValidResidues(text: string, alphabet: Alphabet): void {
 }
 
 /** `n` residues as a length: `4,361 bp`, or `147 aa` for a protein. */
-export function formatLength(n: number, alphabet: Alphabet): string {
-  return `${formatInt(n)} ${alphabet === 'protein' ? 'aa' : 'bp'}`;
+export function formatLength(n: number, alphabet: Alphabet, locale?: string): string {
+  return `${locale ? n.toLocaleString(locale) : formatInt(n)} ${alphabet === 'protein' ? 'aa' : 'bp'}`;
 }
 
 export function complement(text: string): string {

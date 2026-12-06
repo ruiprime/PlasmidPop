@@ -5,7 +5,7 @@ view, and for any selection in the **Translate** tab.
 
 ## Amino acids under CDS features
 
-With **Translations** on in the toolbar, each `CDS` feature that
+With **Translations** on above the sequence, each `CDS` feature that
 **Format ▸ Translations** lets through (see
 [Which CDS features](#which-cds-features-get-a-line)) gets a line of
 one-letter amino acids between the strands and the feature bars. Each

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import { copyText } from '../clipboard';
@@ -31,7 +32,8 @@ interface Props {
  * placeholder (`canMailReport`); Copy report always is.
  */
 export function OpenErrorBanner({ address = REPORT_ADDRESS }: Props) {
-  const { openError, openFailure } = useEditorState();
+  const { t } = useTranslation('files');
+  const { openError, openFailure, openMessage } = useEditorState();
   // The report last copied: a later failure has another report, so reads "Copy" again.
   const [copiedBody, setCopiedBody] = useState<string | null>(null);
   if (openError === null) return null;
@@ -40,7 +42,10 @@ export function OpenErrorBanner({ address = REPORT_ADDRESS }: Props) {
 
   return (
     <div className="open-error" role="alert">
-      <span className="open-error__text">{openError}</span>
+      <span className="open-error__text">
+        {openMessage === null ? openError : t(openMessage.key, openMessage.values ?? {})}
+        {openMessage?.formats && ' ' + t('error.acceptedFormats')}
+      </span>
       <button
         type="button"
         className="open-error__link"
@@ -48,28 +53,28 @@ export function OpenErrorBanner({ address = REPORT_ADDRESS }: Props) {
           openGuide('02-files#formats');
         }}
       >
-        Supported formats
+        {t('error.formats')}
       </button>
       {canMailReport(address) && (
         <a className="open-error__link" href={mailtoUrl(address, report)}>
-          Report this problem
+          {t('error.report')}
         </a>
       )}
       <button
         type="button"
         className="open-error__link"
-        data-tip="Copies a short report with no file name or file content, to paste into an email"
+        data-tip={t('error.copyTip')}
         onClick={() => {
           copyText(report.body);
           setCopiedBody(report.body);
         }}
       >
-        {copiedBody === report.body ? 'Copied' : 'Copy report'}
+        {t(copiedBody === report.body ? 'error.copied' : 'error.copy')}
       </button>
       <button
         type="button"
         className="open-error__dismiss"
-        aria-label="Dismiss"
+        aria-label={t('error.dismiss')}
         onClick={() => {
           editorStore.dismissOpenError();
         }}

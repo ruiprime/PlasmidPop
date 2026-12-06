@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type DragEvent, type ReactNode, useLayoutEffect, useState } from 'react';
 
 import { type SeqDocument, hasTool } from '@/core';
@@ -83,13 +84,15 @@ const WORKSPACES: Readonly<
     }
   >
 > = {
-  primers: { label: 'primer', View: PrimerWorkspace },
-  align: { label: 'Align', View: AlignWorkspace },
-  crispr: { label: 'CRISPR', View: CrisprWorkspace },
-  enzymes: { label: 'Enzyme', View: EnzymeWorkspace },
+  primers: { label: 'primerWorkspaceName', View: PrimerWorkspace },
+  align: { label: 'alignWorkspaceName', View: AlignWorkspace },
+  crispr: { label: 'crisprWorkspaceName', View: CrisprWorkspace },
+  enzymes: { label: 'enzymeWorkspaceName', View: EnzymeWorkspace },
 };
 
 export function App() {
+  const { t } = useTranslation('common');
+  const { t: filesT } = useTranslation('files');
   const {
     history,
     view: chosenView,
@@ -179,7 +182,7 @@ export function App() {
         <main className="app__main app__main--empty">
           {opening ? (
             <p className="empty empty--opening" role="status">
-              Opening the shared sequence…
+              {filesT('openingShared')}
             </p>
           ) : (
             <EmptyState />
@@ -272,13 +275,13 @@ export function App() {
               {view === 'both' && (
                 <Splitter
                   axis={stackedViews ? 'y' : 'x'}
-                  label="Resize the map and the sequence"
+                  label={t('resizeMap')}
                   minBefore={MIN_MAP_PX}
                   minAfter={stackedViews ? MIN_SEQUENCE_HEIGHT_PX : MIN_SEQUENCE_PX}
                   value={percent}
                   min={5}
                   max={95}
-                  valueText={`The map takes ${percent}% of the views`}
+                  valueText={t('percentMap', { percent })}
                   onMove={(before, extent) => {
                     if (extent <= 0) return;
                     const fraction = before / extent;
@@ -306,13 +309,13 @@ export function App() {
             <>
               <Splitter
                 axis="x"
-                label={`Resize the ${WORKSPACES[kind].label} workspace`}
+                label={t('resizeWorkspace', { name: t(WORKSPACES[kind].label) })}
                 minBefore={MIN_WORKSPACE_MAP_PX}
                 minAfter={MIN_WORKSPACE_PX}
                 value={layout.workspaceWidth}
                 min={MIN_WORKSPACE_PX}
                 max={MAX_WORKSPACE_PX}
-                valueText={`The workspace is ${layout.workspaceWidth} pixels wide`}
+                valueText={t('widthWorkspace', { px: layout.workspaceWidth })}
                 onMove={(before, extent, handle) => {
                   // What is after the handle is the workspace and the sidebar's rail.
                   const rail =
@@ -334,13 +337,13 @@ export function App() {
           {!workspace && sidebarOpen && !stackedSidebar && (
             <Splitter
               axis="x"
-              label="Resize the sidebar"
+              label={t('resizeSidebar')}
               minBefore={MIN_EDITOR_PX}
               minAfter={MIN_SIDEBAR_PX}
               value={layout.sidebarWidth}
               min={MIN_SIDEBAR_PX}
               max={900}
-              valueText={`The sidebar is ${layout.sidebarWidth} pixels wide`}
+              valueText={t('widthSidebar', { px: layout.sidebarWidth })}
               onMove={(before, extent) => {
                 editorStore.setLayout({ sidebarWidth: clampSidebarWidth(extent - before) });
               }}
@@ -355,13 +358,13 @@ export function App() {
           {sidebarOpen && stackedSidebar && (
             <Splitter
               axis="y"
-              label="Resize the sidebar"
+              label={t('resizeSidebar')}
               minBefore={MIN_EDITOR_HEIGHT_PX}
               minAfter={MIN_SIDEBAR_HEIGHT_PX}
               value={layout.sidebarHeightStacked}
               min={MIN_SIDEBAR_HEIGHT_PX}
               max={900}
-              valueText={`The sidebar is ${layout.sidebarHeightStacked} pixels tall`}
+              valueText={t('heightSidebar', { px: layout.sidebarHeightStacked })}
               onMove={(before, extent) => {
                 editorStore.setLayout({
                   sidebarHeightStacked: clampSidebarHeight(extent - before),

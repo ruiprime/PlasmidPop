@@ -1,16 +1,17 @@
+import { useTranslation } from 'react-i18next';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Feature, type TranslationScope, GC_WINDOW_CHOICES } from '@/core';
+import { type MapTranslate } from '@/view/mapText';
 import { type FontSize, type ResidueNumbering, FONT_SIZES } from '@/view/linear';
 import {
   describeTranscript,
   transcriptOptionLabel,
   planTranscripts,
   transcriptKey,
-  transcriptPicksNote,
   transcriptVariants,
 } from '@/view/transcriptPick';
-import { drawableTypes, hiddenTypeCount, hiddenTypesNote } from '@/view/visibleFeatures';
+import { drawableTypes, hiddenTypeCount } from '@/view/visibleFeatures';
 
 import { analytics } from '../analytics';
 import { type TraceSize, editorStore } from '../state/editorStore';
@@ -21,9 +22,9 @@ import { useMenu } from './useMenu';
 import { ToolbarContent } from './ToolbarIcon';
 
 const SIZE_LABELS: Readonly<Record<FontSize, string>> = {
-  11: 'Small',
-  13: 'Medium',
-  16: 'Large',
+  11: 'small',
+  13: 'medium',
+  16: 'large',
 };
 
 /** Row widths offered beside "Fit"; wider than the window scrolls sideways. */
@@ -43,56 +44,55 @@ function Tick({ on, hint }: { readonly on: boolean; readonly hint?: string }) {
 }
 
 /** A read's trace: how tall above its bases, or not drawn (#55). */
-const TRACE_SIZES: readonly Choice<TraceSize>[] = [
-  { value: 'off', label: 'Hidden', title: "Draw the read's bases without its chromatogram" },
-  { value: 'short', label: 'Short', title: 'The chromatogram above the bases, low' },
+const traceSizes = (f: MapTranslate): readonly Choice<TraceSize>[] => [
+  { value: 'off', label: f('traceHidden'), title: f('traceHiddenTip') },
+  { value: 'short', label: f('traceShort'), title: f('traceShortTip') },
   {
     value: 'tall',
-    label: 'Tall',
-    title: 'The chromatogram at twice the height, for reading close peaks',
+    label: f('traceTall'),
+    title: f('traceTallTip'),
   },
 ];
 
 /** Which CDS features get a translation line (#304). */
-const TRANSLATION_SCOPES: readonly Choice<TranslationScope>[] = [
-  { value: 'all', label: 'Every CDS', title: 'A line for every CDS, isoforms stacked' },
-  { value: 'selected', label: 'Selected CDS', title: 'A line for the selected CDS only' },
+const translationScopes = (f: MapTranslate): readonly Choice<TranslationScope>[] => [
+  { value: 'all', label: f('allCds'), title: f('allCdsTip') },
+  { value: 'selected', label: f('selectedCds'), title: f('selectedCdsTip') },
   {
     value: 'gene',
-    label: 'One per gene',
-    title:
-      'The longest CDS of each gene, with the selected CDS too; a CDS with no gene qualifier keeps its own line',
+    label: f('perGene'),
+    title: f('perGeneTip'),
   },
 ];
 
 /** Which residues of a CDS translation carry their number (#97). */
-const RESIDUE_NUMBERINGS: readonly Choice<ResidueNumbering>[] = [
-  { value: 'off', label: 'Off', title: 'Draw the amino acids without numbers, in lower rows' },
+const residueNumberings = (f: MapTranslate): readonly Choice<ResidueNumbering>[] => [
+  { value: 'off', label: f('off'), title: f('offTip') },
   {
     value: 'tens',
-    label: 'Every 10th',
-    title: 'Number the first residue and every tenth over the translations',
+    label: f('everyTenth'),
+    title: f('everyTenthTip'),
   },
   {
     value: 'every',
-    label: 'All',
-    title:
-      'Number every residue; those with no room are left out until the text is larger or the rows shorter',
+    label: f('all'),
+    title: f('allTip'),
   },
 ];
 
-const TEXT_SIZES: readonly Choice<FontSize>[] = FONT_SIZES.map((size) => ({
-  value: size,
-  label: SIZE_LABELS[size],
-  title: `${SIZE_LABELS[size]} text; the rows, lanes and labels scale with it`,
-}));
+const textSizes = (f: MapTranslate): readonly Choice<FontSize>[] =>
+  FONT_SIZES.map((size) => ({
+    value: size,
+    label: f(SIZE_LABELS[size]),
+    title: f('sizeTip', { size: f(SIZE_LABELS[size]) }),
+  }));
 
-const ROW_CHOICES: readonly Choice<number | null>[] = [
-  { value: null, label: 'Fit', title: 'As many as the window holds, in tens' },
+const rowChoices = (f: MapTranslate): readonly Choice<number | null>[] => [
+  { value: null, label: f('fit'), title: f('fitTip') },
   ...ROW_WIDTHS.map((bases) => ({
     value: bases,
     label: String(bases),
-    title: `Always ${bases} bases in a row, scrolling sideways if the window is narrower`,
+    title: f('fixedRow', { bases }),
   })),
 ];
 
@@ -167,6 +167,7 @@ function Choices<T extends string | number | null>({
  * still shows them, and nothing is written to the file.
  */
 function FeatureTypes({ features }: { readonly features: readonly Feature[] }) {
+  const { t: f } = useTranslation('map', { keyPrefix: 'formatMenu' });
   const { hiddenFeatureTypes } = useEditorState();
   const types = drawableTypes(features);
   const hidden = hiddenTypeCount(features, hiddenFeatureTypes);
@@ -174,8 +175,10 @@ function FeatureTypes({ features }: { readonly features: readonly Feature[] }) {
   return (
     <>
       <p className="menu__group-label">
-        Feature types
-        {hidden > 0 && <span className="menu__group-note"> · {hiddenTypesNote(hidden)}</span>}
+        {f('featureTypes')}
+        {hidden > 0 && (
+          <span className="menu__group-note"> · {f('hiddenTypes', { count: hidden })}</span>
+        )}
       </p>
       {types.map((type) => {
         const on = !hiddenFeatureTypes.has(type);
@@ -186,7 +189,7 @@ function FeatureTypes({ features }: { readonly features: readonly Feature[] }) {
             role="menuitemcheckbox"
             aria-checked={on}
             className="menu__item"
-            data-tip={`Draw ${type} features in the map and the sequence view; the Features list keeps them`}
+            data-tip={f('drawType', { type })}
             onClick={() => {
               analytics.trackOnce('view', 'format', 'feature-types');
               editorStore.setFeatureTypeHidden(type, on);
@@ -206,7 +209,7 @@ function FeatureTypes({ features }: { readonly features: readonly Feature[] }) {
             editorStore.setHiddenFeatureTypes([]);
           }}
         >
-          <span>Show all feature types</span>
+          <span>{f('showAllTypes')}</span>
         </button>
       )}
       <div className="menu__separator" role="separator" />
@@ -228,6 +231,7 @@ function TranscriptPicker({
   readonly features: readonly Feature[];
   readonly seqLength: number;
 }) {
+  const { t: f } = useTranslation('map', { keyPrefix: 'formatMenu' });
   const { transcriptPicks } = useEditorState();
   const variants = useMemo(() => transcriptVariants(features, seqLength), [features, seqLength]);
   const picked = useMemo(
@@ -238,28 +242,27 @@ function TranscriptPicker({
   return (
     <>
       <p className="menu__group-label">
-        Transcripts
+        {f('transcripts')}
         {picked.size > 0 && (
-          <span className="menu__group-note"> · {transcriptPicksNote(picked.size)}</span>
+          <span className="menu__group-note">
+            {' '}
+            · {f('pickedTranscripts', { count: picked.size })}
+          </span>
         )}
       </p>
       {[...variants].map(([gene, mRNAs]) => {
         const chosen = picked.get(gene)?.[0];
         return (
-          <Row
-            key={gene}
-            label={gene}
-            tip={`Which of the ${String(mRNAs.length)} ${gene} transcripts the views draw, with the CDSs and peptides it can carry; the others stay in the document`}
-          >
+          <Row key={gene} label={gene} tip={f('transcriptTip', { gene, count: mRNAs.length })}>
             <select
-              aria-label={`Transcript of ${gene}`}
+              aria-label={f('geneTranscript', { gene })}
               value={chosen === undefined ? 'all' : transcriptKey(chosen)}
               onChange={(e) => {
                 analytics.trackOnce('view', 'format', 'transcript');
                 editorStore.pickTranscript(gene, e.target.value === 'all' ? null : e.target.value);
               }}
             >
-              <option value="all">All {mRNAs.length}</option>
+              <option value="all">{f('allTranscripts', { count: mRNAs.length })}</option>
               {mRNAs.map((m) => (
                 <option key={m.id} value={transcriptKey(m)} title={describeTranscript(m)}>
                   {transcriptOptionLabel(m)}
@@ -278,7 +281,7 @@ function TranscriptPicker({
             editorStore.setTranscriptPicks(new Map());
           }}
         >
-          <span>Show all transcripts</span>
+          <span>{f('showAllTranscripts')}</span>
         </button>
       )}
       <div className="menu__separator" role="separator" />
@@ -299,90 +302,9 @@ function TranscriptPicker({
  * menu is in view on a laptop screen and a choice is one click without
  * reading past the others.
  */
-/**
- * The toolbar's three toggles as menu items, for a window where they do not
- * fit beside the other groups (#296): the same store setters and the same
- * analytics as the buttons, and the same keys shown beside them.
- */
-function ViewToggles() {
-  const { showComplement, showTranslations, showCutSites } = useEditorState();
-  const complementKey = useBindingLabel('toggle-complement');
-  const translationsKey = useBindingLabel('toggle-translations');
-  const cutSitesKey = useBindingLabel('toggle-cut-sites');
-  const items: readonly {
-    readonly label: string;
-    readonly on: boolean;
-    readonly hint: string;
-    readonly tip: string;
-    readonly event: string;
-    readonly flip: () => void;
-  }[] = [
-    {
-      label: 'Complement',
-      on: showComplement,
-      hint: complementKey,
-      tip: 'Show the complement strand',
-      event: 'complement',
-      flip: () => {
-        editorStore.setShowComplement(!showComplement);
-      },
-    },
-    {
-      label: 'Translations',
-      on: showTranslations,
-      hint: translationsKey,
-      tip: 'Show amino acids under CDS features',
-      event: 'translations',
-      flip: () => {
-        editorStore.setShowTranslations(!showTranslations);
-      },
-    },
-    {
-      label: 'Cut sites',
-      on: showCutSites,
-      hint: cutSitesKey,
-      tip: 'Show cut sites of the enzymes ticked in the Enzymes tab; hiding them keeps the ticks',
-      event: 'cut-sites',
-      flip: () => {
-        editorStore.setShowCutSites(!showCutSites);
-      },
-    },
-  ];
-  return (
-    <>
-      <p className="menu__group-label">Show</p>
-      {items.map((item) => (
-        <button
-          key={item.event}
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={item.on}
-          aria-keyshortcuts={item.hint}
-          className="menu__item"
-          data-tip={`${item.tip} (${item.hint})`}
-          onClick={() => {
-            analytics.trackOnce('view', 'toggle', item.event);
-            item.flip();
-          }}
-        >
-          <span>{item.label}</span>
-          <Tick on={item.on} hint={item.hint} />
-        </button>
-      ))}
-      <div className="menu__separator" role="separator" />
-    </>
-  );
-}
-
-export function FormatMenu({
-  viewToggles = false,
-}: {
-  /**
-   * Whether the menu starts with the Complement, Translations and Cut sites
-   * toggles: true where the toolbar has no room for their own buttons.
-   */
-  readonly viewToggles?: boolean;
-} = {}) {
+export function FormatMenu() {
+  const { t } = useTranslation('common');
+  const { t: f } = useTranslation('map', { keyPrefix: 'formatMenu' });
   const {
     seqFontSize,
     seqBasesPerRow,
@@ -403,8 +325,8 @@ export function FormatMenu({
   const hiddenTypes = hiddenTypeCount(features, hiddenFeatureTypes);
   const pickedGenes = planTranscripts(features, transcriptPicks, seqLength).picked.size;
   const notes = [
-    ...(hiddenTypes > 0 ? [`${String(hiddenTypes)} hidden`] : []),
-    ...(pickedGenes > 0 ? [`${String(pickedGenes)} picked`] : []),
+    ...(hiddenTypes > 0 ? [f('countHidden', { count: hiddenTypes })] : []),
+    ...(pickedGenes > 0 ? [f('countPicked', { count: pickedGenes })] : []),
   ];
   // Typed values are committed on Enter or on leaving the box, not per key.
   const [rowDraft, setRowDraft] = useState<string | null>(null);
@@ -460,14 +382,20 @@ export function FormatMenu({
       <button
         type="button"
         className="button"
-        aria-label="Format"
+        aria-label={t('format')}
         aria-keyshortcuts={key}
-        data-tip={`How the sequence view draws: text size, bases per row, numbering, colours and tracks; which feature types and transcripts show; and the pane sizes (${key})${hiddenTypes > 0 ? `. ${hiddenTypesNote(hiddenTypes)}` : ''}${pickedGenes > 0 ? `. ${transcriptPicksNote(pickedGenes)}` : ''}`}
+        data-tip={[
+          f('menuTip', { key }),
+          hiddenTypes > 0 && f('hiddenTypes', { count: hiddenTypes }),
+          pickedGenes > 0 && f('pickedTranscripts', { count: pickedGenes }),
+        ]
+          .filter(Boolean)
+          .join(f('separator'))}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon="format">Format</ToolbarContent>
+        <ToolbarContent icon="format">{t('format')}</ToolbarContent>
         {notes.map((note) => (
           <span key={note} className="menu__group-note toolbar__label">
             {' '}
@@ -477,12 +405,11 @@ export function FormatMenu({
         <span className="button__caret">▾</span>
       </button>
       {open && (
-        <div className="menu__list menu__list--settings" role="menu" aria-label="Format and layout">
-          {viewToggles && <ViewToggles />}
-          <p className="menu__group-label">Sequence view</p>
+        <div className="menu__list menu__list--settings" role="menu" aria-label={f('formatLayout')}>
+          <p className="menu__group-label">{f('seqView')}</p>
           <Choices
-            label="Text size"
-            choices={TEXT_SIZES}
+            label={f('textSize')}
+            choices={textSizes(f)}
             value={seqFontSize}
             onChange={(size) => {
               analytics.trackOnce('view', 'format', 'font-size');
@@ -490,28 +417,25 @@ export function FormatMenu({
             }}
           />
           <Choices
-            label="Bases per row"
-            choices={ROW_CHOICES}
+            label={f('rowBases')}
+            choices={rowChoices(f)}
             value={customRow ? undefined : seqBasesPerRow}
             onChange={(bases) => {
               analytics.trackOnce('view', 'format', 'bases-per-row');
               editorStore.setSeqBasesPerRow(bases);
             }}
           />
-          <label
-            className="menu__item menu__row menu__row--sub"
-            data-tip="Any whole number of bases, 10 to 1,000"
-          >
-            <span className="menu__row-label">Other</span>
+          <label className="menu__item menu__row menu__row--sub" data-tip={f('rowTip')}>
+            <span className="menu__row-label">{f('other')}</span>
             <span className="menu__row-control">
               <input
                 className="panel__number"
                 type="number"
                 min={10}
                 max={1000}
-                aria-label="Bases per row"
+                aria-label={f('rowBases')}
                 value={rowDraft ?? (customRow ? String(seqBasesPerRow) : '')}
-                placeholder="bases"
+                placeholder={f('bases')}
                 onChange={(e) => {
                   setRowDraft(e.target.value);
                 }}
@@ -528,13 +452,13 @@ export function FormatMenu({
             role="menuitemcheckbox"
             aria-checked={numberComplement}
             className="menu__item"
-            data-tip="Repeat the row's position beside the complement strand"
+            data-tip={f('numberComplementTip')}
             onClick={() => {
               analytics.trackOnce('view', 'format', 'number-complement');
               editorStore.setNumberComplement(!numberComplement);
             }}
           >
-            <span>Number the complement</span>
+            <span>{f('numberComplement')}</span>
             <Tick on={numberComplement} />
           </button>
           <button
@@ -542,31 +466,31 @@ export function FormatMenu({
             role="menuitemcheckbox"
             aria-checked={colorBases}
             className="menu__item"
-            data-tip="Give A, C, G and T each their own colour"
+            data-tip={f('colorBasesTip')}
             onClick={() => {
               analytics.trackOnce('view', 'format', 'color-bases');
               editorStore.setColorBases(!colorBases);
             }}
           >
-            <span>Colour the bases</span>
+            <span>{f('colorBases')}</span>
             <Tick on={colorBases} />
           </button>
           {colorBases && (
             <div
               className="menu__item menu__row menu__row--sub menu__row--swatches"
               role="group"
-              aria-label="Base colours"
+              aria-label={f('baseColors')}
             >
               {(['a', 'c', 'g', 't'] as const).map((base) => (
                 <label
                   key={base}
                   className="menu__swatch"
-                  data-tip={`The colour of ${base.toUpperCase()}`}
+                  data-tip={f('colorTip', { base: base.toUpperCase() })}
                 >
                   {base.toUpperCase()}
                   <input
                     type="color"
-                    aria-label={`Colour of ${base.toUpperCase()}`}
+                    aria-label={f('baseColor', { base: base.toUpperCase() })}
                     value={shownColors()[base]}
                     onChange={(e) => {
                       analytics.trackOnce('view', 'format', 'base-colours');
@@ -579,17 +503,17 @@ export function FormatMenu({
                 type="button"
                 className="button button--quiet button--small"
                 disabled={baseColors === null}
-                data-tip="Back to the theme's colours, which differ between light and dark"
+                data-tip={f('resetColorsTip')}
                 onClick={() => {
                   editorStore.setBaseColors(null);
                 }}
               >
-                Reset
+                {f('resetColors')}
               </button>
             </div>
           )}
           <div className="menu__separator" role="separator" />
-          <p className="menu__group-label">Tracks</p>
+          <p className="menu__group-label">{f('tracks')}</p>
           <button
             type="button"
             role="menuitemcheckbox"
@@ -597,27 +521,19 @@ export function FormatMenu({
             aria-keyshortcuts={gcKey}
             className="menu__item"
             disabled={isProtein}
-            data-tip={
-              isProtein
-                ? 'GC content is a property of DNA'
-                : `A GC content track under the strands and inside the map (${gcKey})`
-            }
+            data-tip={isProtein ? f('proteinGc') : f('gcTip', { key: gcKey })}
             onClick={() => {
               analytics.trackOnce('view', 'format', 'gc');
               editorStore.setShowGc(!showGc);
             }}
           >
-            <span>GC content track</span>
+            <span>{f('gcTrack')}</span>
             <Tick on={showGc} hint={gcKey} />
           </button>
           {showGc && !isProtein && (
-            <Row
-              label="Window"
-              sub
-              tip="Bases the GC fraction is averaged over; automatic is 50 on the sequence and about 1 % of its length on the map"
-            >
+            <Row label={f('window')} sub tip={f('windowTip')}>
               <select
-                aria-label="GC window"
+                aria-label={f('gcWindow')}
                 value={gcWindow === null ? 'auto' : String(gcWindow)}
                 onChange={(e) => {
                   analytics.trackOnce('view', 'format', 'gc-window');
@@ -626,7 +542,7 @@ export function FormatMenu({
                   );
                 }}
               >
-                <option value="auto">Automatic</option>
+                <option value="auto">{f('automatic')}</option>
                 {GC_WINDOW_CHOICES.map((w) => (
                   <option key={w} value={w}>
                     {w} bp
@@ -636,39 +552,39 @@ export function FormatMenu({
             </Row>
           )}
           <Choices
-            label="Translations"
-            note={isProtein ? 'for CDS translations' : undefined}
-            choices={TRANSLATION_SCOPES}
+            label={f('translations')}
+            note={isProtein ? f('cdsNote') : undefined}
+            choices={translationScopes(f)}
             value={translationScope}
             // A protein has no CDS to translate (#66).
             disabled={isProtein}
-            disabledTip="A protein has no CDS to translate"
+            disabledTip={f('noCds')}
             onChange={(scope) => {
               analytics.trackOnce('view', 'format', 'translation-scope');
               editorStore.setTranslationScope(scope);
             }}
           />
           <Choices
-            label="Residue numbers"
-            note={isProtein ? 'for CDS translations' : undefined}
-            choices={RESIDUE_NUMBERINGS}
+            label={f('residueNumbers')}
+            note={isProtein ? f('cdsNote') : undefined}
+            choices={residueNumberings(f)}
             value={residueNumbering}
             // A protein's ruler already counts its residues (#66).
             disabled={isProtein}
-            disabledTip="A protein's ruler already counts its residues"
+            disabledTip={f('proteinRuler')}
             onChange={(numbering) => {
               analytics.trackOnce('view', 'format', 'residue-numbers');
               editorStore.setResidueNumbering(numbering);
             }}
           />
           <Choices
-            label="Trace"
-            note={hasTrace ? undefined : 'for AB1 reads'}
-            choices={TRACE_SIZES}
+            label={f('trace')}
+            note={hasTrace ? undefined : f('traceNote')}
+            choices={traceSizes(f)}
             value={traceSize}
             // Always listed, so it can be found; set only with a trace to see.
             disabled={!hasTrace}
-            disabledTip="Only a read opened from an AB1 file has a trace"
+            disabledTip={f('noTrace')}
             onChange={(size) => {
               analytics.trackOnce('view', 'format', 'trace');
               editorStore.setTraceSize(size);
@@ -681,24 +597,24 @@ export function FormatMenu({
             type="button"
             role="menuitem"
             className="menu__item"
-            data-tip="Put the map, the sequence and the sidebar back to the sizes they started at"
+            data-tip={f('resetLayoutTip')}
             onClick={() => {
               editorStore.resetLayout();
             }}
           >
-            <span>Reset the layout</span>
+            <span>{f('resetLayout')}</span>
           </button>
           <button
             type="button"
             role="menuitem"
             className="menu__item"
-            data-tip="See every shortcut, and put an action on another key (#79)"
+            data-tip={f('shortcutsTip')}
             onClick={() => {
               toggle();
               editorStore.showKeysDialog(true);
             }}
           >
-            <span>Keyboard shortcuts…</span>
+            <span>{f('shortcuts')}</span>
           </button>
         </div>
       )}

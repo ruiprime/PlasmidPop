@@ -1,7 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { type RebaseImportSummary, persistence } from '../state/persistence';
 import { useEditorState } from '../state/useEditorStore';
 import { useFileImport } from '../useFileImport';
 
+import type { DigestT } from './gelText';
 import { FileDrop } from './FileDrop';
 
 /**
@@ -11,22 +13,16 @@ import { FileDrop } from './FileDrop';
  */
 const REBASE_URL = 'https://rebase.neb.com/rebase/link_withrefm';
 
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
-}
-
 /** What was left out of an import, as a sentence, or null when nothing was. */
-function describeSkipped(s: RebaseImportSummary['skipped']): string | null {
+function describeSkipped(s: RebaseImportSummary['skipped'], t: DigestT): string | null {
   const parts: string[] = [];
-  if (s.cutUnknown > 0) parts.push(`${s.cutUnknown.toLocaleString()} with no known cut position`);
+  if (s.cutUnknown > 0) parts.push(t('missingCut', { count: s.cutUnknown }));
   if (s.tooUnspecific > 0) {
-    parts.push(
-      `${s.tooUnspecific} that cut at modified bases rather than a sequence (AbaSI, MspJI and kin)`,
-    );
+    parts.push(t('unspecific', { count: s.tooUnspecific }));
   }
-  if (s.noSite > 0) parts.push(`${s.noSite.toLocaleString()} with no usable recognition sequence`);
+  if (s.noSite > 0) parts.push(t('missingSite', { count: s.noSite }));
   if (parts.length === 0) return null;
-  return `Left out: ${parts.join(', ')}.`;
+  return t('skipped', { parts: parts.join(', ') });
 }
 
 /**
@@ -39,6 +35,7 @@ function describeSkipped(s: RebaseImportSummary['skipped']): string | null {
  * Without `onClose` it is a section of a page, open, and has nothing to close.
  */
 export function EnzymeImport({ onClose }: { readonly onClose?: () => void }) {
+  const { t } = useTranslation('digest');
   const { enzymeSetInfo } = useEditorState();
   const { busy, summary, error, take, fail } = useFileImport((file) =>
     persistence.importEnzymeFile(file),
@@ -46,37 +43,39 @@ export function EnzymeImport({ onClose }: { readonly onClose?: () => void }) {
 
   return (
     <div className="panel__section enzyme-import">
-      <h3 className="panel__heading">Import an enzyme table</h3>
+      <h3 className="panel__heading">{t('importTable')}</h3>
       <ol className="enzyme-import__steps">
         <li>
           <a className="link" href={REBASE_URL} target="_blank" rel="noreferrer noopener">
-            Download withrefm from REBASE
+            {t('downloadTable')}
           </a>{' '}
-          — it opens as plain text, so save the page (Ctrl+S), or right-click the link and choose
-          Save link as. About 4 MB.
+          {t('saveTable')}
         </li>
-        <li>Open it below. It is read here in your browser and never uploaded.</li>
+        <li>{t('openTable')}</li>
       </ol>
-      <FileDrop
-        accept={'text/plain,.txt,.dat'}
-        hint="or drop link_withrefm.txt here"
-        busy={busy}
-        onFile={take}
-      />
-      {error !== null && <p className="panel__note panel__note--error">{error}</p>}
+      <FileDrop accept={'text/plain,.txt,.dat'} hint={t('dropTable')} busy={busy} onFile={take} />
+      {error !== null && (
+        <p className="panel__note panel__note--error">
+          {error === 'This does not look like a REBASE withrefm file: no <1> enzyme records in it.'
+            ? t('badRebaseFile')
+            : error === 'No enzymes with a known cut position were found in this file.'
+              ? t('noImportedEnzymes')
+              : error}
+        </p>
+      )}
       {summary !== null && (
         <p className="panel__note">
-          Imported {plural(summary.count, 'enzyme')} from {summary.label}
-          {summary.released === null ? '' : ` (${summary.released})`}.{' '}
-          {describeSkipped(summary.skipped)}
+          {t('imported', {
+            count: summary.count,
+            label: summary.label === 'Imported enzymes' ? t('importedLabel') : summary.label,
+            version: summary.released === null ? '' : ` (${summary.released})`,
+          })}{' '}
+          {describeSkipped(summary.skipped, t)}
         </p>
       )}
       {summary !== null && summary.warnings.length > 0 && (
         <div className="panel__note panel__note--error" role="status">
-          <p>
-            Read differently from how this version of PlasmidPop expects, so check these against
-            REBASE before relying on them:
-          </p>
+          <p>{t('checkRebase')}</p>
           <ul>
             {summary.warnings.map((w) => (
               <li key={w}>{w}</li>
@@ -91,22 +90,19 @@ export function EnzymeImport({ onClose }: { readonly onClose?: () => void }) {
             className="link"
             onClick={() => {
               persistence.useBundledEnzymes().catch(() => {
-                fail('Could not clear the imported table.');
+                fail(t('clearFailed'));
               });
             }}
           >
-            Go back to the bundled table
+            {t('backBundled')}
           </button>
         </p>
       )}
-      <p className="panel__note panel__note--quiet">
-        REBASE is © Dr. Richard J. Roberts, all rights reserved. PlasmidPop does not redistribute
-        it: your copy stays in this browser. Please cite REBASE if you publish work that used it.
-      </p>
+      <p className="panel__note panel__note--quiet">{t('copyright')}</p>
       {onClose !== undefined && (
         <p className="panel__buttons">
           <button type="button" className="button button--quiet button--small" onClick={onClose}>
-            Close
+            {t('close')}
           </button>
         </p>
       )}

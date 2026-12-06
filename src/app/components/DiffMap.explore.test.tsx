@@ -117,7 +117,7 @@ describe('DiffMap explore (#80)', () => {
     expect(last().hoveredFeatureId).toBe('f1');
   });
 
-  it('zooms with a button, rotates at that scale with the wheel, pans, and fits again', () => {
+  it('zooms with a button, rotates at that scale with the wheel, and fits again', () => {
     const canvas = setup();
     const fit = screen.getByRole('button', { name: 'Show the whole map' });
     expect(fit).toBeDisabled();
@@ -128,14 +128,51 @@ describe('DiffMap explore (#80)', () => {
     fireEvent.wheel(canvas, { deltaY: -100, clientX: SIZE / 2, clientY: SIZE / 2 });
     expect(last().layout.zoom).toBeCloseTo(1.6);
     expect(last().layout.pointAt(0, last().layout.radius)).not.toEqual(originalPoint);
-    const before = last().layout.viewport;
-    fireEvent.pointerDown(canvas, CENTRE);
-    fireEvent.pointerMove(canvas, { ...CENTRE, clientX: CENTRE.clientX + 40 });
-    fireEvent.pointerUp(canvas, { ...CENTRE, clientX: CENTRE.clientX + 40 });
-    expect(last().layout.viewport.panX).toBeGreaterThan(before.panX);
     fireEvent.click(fit);
     expect(last().layout.zoom).toBe(1);
     expect(fit).toBeDisabled();
+  });
+
+  it.each([0, 1])('keeps the zoomed arc still when dragging with mouse button %i', (button) => {
+    const canvas = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const before = last().layout.viewport;
+    const start = { ...CENTRE, pointerType: 'mouse', button };
+    const end = { ...start, clientX: CENTRE.clientX + 40 };
+    expect(canvas.style.cursor).toBe('default');
+    fireEvent.pointerDown(canvas, start);
+    fireEvent.pointerMove(canvas, end);
+    expect(canvas.style.cursor).toBe('default');
+    fireEvent.pointerUp(canvas, end);
+    expect(last().layout.viewport).toEqual(before);
+  });
+
+  it('pans with a finger and zooms when a second finger pinches', () => {
+    const canvas = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const before = last().layout.viewport;
+    const finger = { ...CENTRE, pointerType: 'touch' };
+    fireEvent.pointerDown(canvas, finger);
+    fireEvent.pointerMove(canvas, { ...finger, clientX: CENTRE.clientX + 40 });
+    expect(last().layout.viewport.panX).toBeGreaterThan(before.panX);
+    const second = { ...finger, pointerId: 2, clientX: CENTRE.clientX - 20 };
+    fireEvent.pointerDown(canvas, second);
+    fireEvent.pointerMove(canvas, { ...second, clientX: CENTRE.clientX - 30 });
+    fireEvent.pointerMove(canvas, { ...second, clientX: CENTRE.clientX - 60 });
+    expect(last().layout.zoom).toBeGreaterThan(before.zoom);
+    fireEvent.pointerUp(canvas, second);
+    fireEvent.pointerUp(canvas, finger);
+  });
+
+  it('pans with a pen', () => {
+    const canvas = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const before = last().layout.viewport;
+    const pen = { ...CENTRE, pointerType: 'pen' };
+    fireEvent.pointerDown(canvas, pen);
+    fireEvent.pointerMove(canvas, { ...pen, clientX: CENTRE.clientX + 40 });
+    fireEvent.pointerUp(canvas, pen);
+    expect(last().layout.viewport.panX).toBeGreaterThan(before.panX);
   });
 
   it('keeps the top arc inside the canvas at maximum toolbar zoom', () => {

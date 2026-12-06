@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEditorState } from '../state/useEditorStore';
 import { CustomEnzymeForm } from './CustomEnzymeForm';
 import { EnzymeImport } from './EnzymeImport';
@@ -9,17 +10,25 @@ import { EnzymeImport } from './EnzymeImport';
  * listed in the second, each with **Remove**.
  */
 export function EnzymeSource() {
+  const { t } = useTranslation('digest');
   const { enzymeSetInfo } = useEditorState();
   return (
     <>
       <p className="panel__note" role="status">
         {enzymeSetInfo.bundled
-          ? 'Scanning with the bundled table of common cloning enzymes.'
-          : `Scanning with ${enzymeSetInfo.label}${
-              enzymeSetInfo.fileName === null ? '' : `, from ${enzymeSetInfo.fileName}`
-            }.`}
+          ? t('bundledScan')
+          : t('customScan', {
+              name:
+                enzymeSetInfo.label === 'Imported enzymes'
+                  ? t('importedLabel')
+                  : enzymeSetInfo.label,
+              source:
+                enzymeSetInfo.fileName === null
+                  ? ''
+                  : t('fromFile', { file: enzymeSetInfo.fileName }),
+            })}
         {enzymeSetInfo.custom.length > 0
-          ? ` Plus ${enzymeSetInfo.custom.length.toLocaleString()} of your own.`
+          ? t('customCount', { count: enzymeSetInfo.custom.length })
           : ''}
       </p>
       <div className="enz-source">

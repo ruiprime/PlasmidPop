@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { editorStore } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
 import { NcbiSearch } from './NcbiSearch';
@@ -8,6 +9,7 @@ import { NcbiSearch } from './NcbiSearch';
  * anything is.
  */
 export function NcbiDialog() {
+  const { t } = useTranslation('files');
   const { ncbiDialog } = useEditorState();
   if (!ncbiDialog) return null;
   return (
@@ -20,7 +22,7 @@ export function NcbiDialog() {
         aria-describedby="ncbi-privacy"
       >
         <h2 id="ncbi-title" className="dialog__title">
-          Open from NCBI
+          {t('ncbi.title')}
         </h2>
         <NcbiSearch
           globalEscape

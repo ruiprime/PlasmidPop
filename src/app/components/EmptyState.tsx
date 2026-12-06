@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -32,7 +33,9 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 export function EmptyState() {
+  const { t, i18n } = useTranslation('files');
   const example = EXAMPLES[0];
+  const exampleLabel = example && t(`examples.${example.id}`, { defaultValue: example.label });
   // A touch screen has nothing to drag a file from, so the lead names no drop.
   const touch = useMediaQuery('(pointer: coarse)');
   const [recent, setRecent] = useState<DocumentSummary[] | null>(null);
@@ -119,8 +122,8 @@ export function EmptyState() {
     const only = docs[0];
     const message =
       docs.length === 1 && only !== undefined
-        ? `Removed "${only.name}".`
-        : `Removed ${docs.length.toLocaleString()} documents.`;
+        ? t('status.removed', { name: only.name })
+        : t('status.removedMany', { count: docs.length });
     report(
       persistence.removeStoredWithUndo(
         docs.map((d) => d.id),
@@ -136,8 +139,8 @@ export function EmptyState() {
       // Counts the documents the tag really went on, not those selected.
       const message = (changed: number): string =>
         docs.length === 1 && only !== undefined
-          ? `Tagged "${only.name}" "${tag}".`
-          : `Tagged ${changed.toLocaleString()} ${changed === 1 ? 'document' : 'documents'} "${tag}".`;
+          ? t('status.tagged', { name: only.name, tag })
+          : t('status.taggedMany', { count: changed, tag });
       report(
         persistence.tagStored(
           docs.map((d) => d.id),
@@ -151,8 +154,8 @@ export function EmptyState() {
       // Counts the documents that carried the tag, not those selected.
       const message = (changed: number): string =>
         docs.length === 1 && only !== undefined
-          ? `Took "${tag}" off "${only.name}".`
-          : `Took "${tag}" off ${changed.toLocaleString()} ${changed === 1 ? 'document' : 'documents'}.`;
+          ? t('status.untagged', { name: only.name, tag })
+          : t('status.untaggedMany', { count: changed, tag });
       report(
         persistence.untagStored(
           docs.map((d) => d.id),
@@ -165,12 +168,7 @@ export function EmptyState() {
       report(persistence.renameTag(from, to));
     },
     onDeleteTag: (name, count) => {
-      report(
-        persistence.deleteTag(
-          name,
-          `Deleted tag "${name}": ${count.toLocaleString()} ${count === 1 ? 'document no longer has' : 'documents no longer have'} it.`,
-        ),
-      );
+      report(persistence.deleteTag(name, t('status.deleted', { count, name })));
     },
   };
 
@@ -183,7 +181,9 @@ export function EmptyState() {
           if (fileName !== null) editorStore.noteDownload(fileName);
         })
         .catch((e: unknown) => {
-          editorStore.fail(`Could not make the ZIP: ${e instanceof Error ? e.message : String(e)}`);
+          editorStore.fail(
+            t('status.zipFailed', { detail: e instanceof Error ? e.message : String(e) }),
+          );
         });
     },
     onOpenMany: (docs) => {
@@ -222,13 +222,13 @@ export function EmptyState() {
           <button
             type="button"
             className="button button--primary empty__way"
-            aria-label={`Open example: ${example.label}`}
-            data-tip={example.label}
+            aria-label={t('home.openExample', { name: exampleLabel })}
+            data-tip={exampleLabel}
             onClick={() => {
               openExample(example);
             }}
           >
-            Open example
+            {t('home.example')}
           </button>
         )}
         <button
@@ -238,7 +238,7 @@ export function EmptyState() {
             editorStore.requestNewDocument();
           }}
         >
-          New sequence
+          {t('home.newSequence')}
         </button>
         <button
           type="button"
@@ -247,7 +247,7 @@ export function EmptyState() {
             editorStore.requestNcbi();
           }}
         >
-          From NCBI
+          {t('home.ncbi')}
         </button>
         <button
           type="button"
@@ -256,42 +256,37 @@ export function EmptyState() {
             editorStore.requestMsa();
           }}
         >
-          Align several
+          {t('home.align')}
         </button>
       </div>
-      <p className="empty__hint empty__paste">
-        Or paste a sequence, GenBank or FASTA record here (Ctrl+V).
-      </p>
+      <p className="empty__hint empty__paste">{t('home.paste')}</p>
     </>
   );
 
   const privacy = (
     <>
       <details className="empty__privacy">
-        <summary>Your data stays in your browser</summary>
-        <p className="empty__hint">
-          Everything stays in your browser: documents are kept here as you work and never uploaded,
-          and no file on your disk is written to. Opening from NCBI sends NCBI the accession numbers
-          you type, and nothing else. Download the ones you want as files. Your browser may ask
-          whether PlasmidPop can keep its data; saying yes protects your documents when disk space
-          runs low.
-        </p>
+        <summary>{t('home.privacy')}</summary>
+        <p className="empty__hint">{t('home.privacyDetails')}</p>
       </details>
       <p className="empty__hint empty__licence">
-        Free and open source under the{' '}
-        <a
-          className="link"
-          href={`${REPOSITORY_URL}/blob/main/LICENSE`}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          MIT licence
-        </a>
-        ; the{' '}
-        <a className="link" href={REPOSITORY_URL} target="_blank" rel="noreferrer noopener">
-          source is on GitHub
-        </a>
-        .
+        <Trans
+          ns="files"
+          i18nKey="home.licence"
+          components={{
+            license: (
+              <a
+                className="link"
+                href={`${REPOSITORY_URL}/blob/main/LICENSE`}
+                target="_blank"
+                rel="noreferrer noopener"
+              />
+            ),
+            sourceLink: (
+              <a className="link" href={REPOSITORY_URL} target="_blank" rel="noreferrer noopener" />
+            ),
+          }}
+        />
       </p>
     </>
   );
@@ -299,14 +294,10 @@ export function EmptyState() {
   return (
     <div className="empty">
       <div className="empty__card">
-        <p className="empty__lead">
-          {touch
-            ? 'Open a GenBank, FASTA or SnapGene file.'
-            : 'Drop a GenBank, FASTA or SnapGene file anywhere on this page to open it.'}
-        </p>
+        <p className="empty__lead">{touch ? t('home.touch') : t('home.drop')}</p>
         {ways}
         <div className="empty__start">
-          <p className="empty__start-text">New here? Learn by doing, or read how it all works.</p>
+          <p className="empty__start-text">{t('home.start')}</p>
           <div className="empty__start-buttons">
             {/* The standalone tutorials (#312): a page of the site, not of the app. */}
             <a
@@ -318,7 +309,7 @@ export function EmptyState() {
                 analytics.trackOnce('help', 'tutorials');
               }}
             >
-              Tutorials
+              {t('home.tutorials')}
             </a>
             <button
               type="button"
@@ -327,7 +318,7 @@ export function EmptyState() {
                 openGuide('01-getting-started');
               }}
             >
-              User guide
+              {t('home.guide')}
             </button>
           </div>
         </div>
@@ -335,11 +326,10 @@ export function EmptyState() {
       </div>
       {expiring !== null && (
         <p className="recent__notice" role="status">
-          {expiring.ids.length === 1
-            ? '1 unkept document'
-            : `${expiring.ids.length.toString()} unkept documents`}{' '}
-          will be removed from this browser as early as{' '}
-          {new Date(expiring.firstAt).toLocaleDateString()}.{' '}
+          {t('home.expiring', {
+            count: expiring.ids.length,
+            date: new Date(expiring.firstAt).toLocaleDateString(i18n.language),
+          })}{' '}
           <button
             type="button"
             className="link"
@@ -347,13 +337,13 @@ export function EmptyState() {
               report(persistence.keepStored(expiring.ids));
             }}
           >
-            Keep {expiring.ids.length === 1 ? 'it' : 'them'}
+            {t('home.keep', { count: expiring.ids.length })}
           </button>
         </p>
       )}
       {shown.length > 0 && (
-        <section className="recent" aria-label="Recent files">
-          <h2 className="recent__title">Recent files</h2>
+        <section className="recent" aria-label={t('home.recent')}>
+          <h2 className="recent__title">{t('home.recent')}</h2>
           <StoredList
             entries={shown.map((row) => ({ type: 'row' as const, row }))}
             actions={recentActions}
@@ -361,12 +351,10 @@ export function EmptyState() {
         </section>
       )}
       {unkept.length > 0 && (
-        <details className="recent recent--unkept" aria-label="Unkept documents">
-          <summary className="recent__title">Unkept ({unkept.length})</summary>
+        <details className="recent recent--unkept" aria-label={t('home.unkeptLabel')}>
+          <summary className="recent__title">{t('home.unkept', { count: unkept.length })}</summary>
           <p className="recent__note">
-            Made along the way by cloning, PCR and the like, or fetched for primer design. They are
-            removed {SCRATCH_LIFETIME_DAYS} days after you last touched them unless you keep them;
-            editing, renaming or downloading one keeps it too.{' '}
+            {t('home.unkeptHint', { days: SCRATCH_LIFETIME_DAYS })}{' '}
             <button
               type="button"
               className="link"
@@ -374,7 +362,7 @@ export function EmptyState() {
                 report(persistence.keepStored(unkept.map((d) => d.id)));
               }}
             >
-              Keep all
+              {t('home.keepAll')}
             </button>
           </p>
           <StoredList entries={groupByParent(unkept)} actions={actions} />
@@ -389,7 +377,7 @@ export function EmptyState() {
               setBrowsing(true);
             }}
           >
-            Browse all files…
+            {t('home.browse')}
           </button>
         </p>
       )}

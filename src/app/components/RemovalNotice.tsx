@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type CSSProperties, useState } from 'react';
 
 import { REMOVAL_HOLD_MS } from '@/storage';
@@ -44,6 +45,7 @@ function HoldRing({ at }: { at: number }) {
  * page is left.
  */
 export function RemovalNotice() {
+  const { t } = useTranslation('files');
   const { removalNotices } = useEditorState();
   if (removalNotices.length === 0) return null;
   const { shown, folded } = foldRemovalNotices(removalNotices);
@@ -56,9 +58,7 @@ export function RemovalNotice() {
       {soonest !== undefined && (
         <div className="undo-toast undo-toast--fold" role="status">
           <HoldRing key={soonest.key} at={soonest.at} />
-          <span className="undo-toast__text">
-            +{folded.length} earlier {folded.length === 1 ? 'removal' : 'removals'}
-          </span>
+          <span className="undo-toast__text">{t('status.fold', { count: folded.length })}</span>
           <button
             type="button"
             className="undo-toast__button"
@@ -66,7 +66,7 @@ export function RemovalNotice() {
               for (const { key } of folded) persistence.undoRemoval(key);
             }}
           >
-            {folded.length === 1 ? 'Undo' : 'Undo all'}
+            {t(folded.length === 1 ? 'status.undo' : 'status.undoAll')}
           </button>
         </div>
       )}
@@ -81,12 +81,12 @@ export function RemovalNotice() {
               persistence.undoRemoval(key);
             }}
           >
-            Undo
+            {t('status.undo')}
           </button>
           <button
             type="button"
             className="undo-toast__button"
-            aria-label="Dismiss"
+            aria-label={t('error.dismiss')}
             onClick={() => {
               editorStore.dismissRemovalNotice(key);
             }}

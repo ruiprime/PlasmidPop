@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 
 import type { SeqDocument } from '@/core';
@@ -69,6 +70,7 @@ export function WorkspaceShell<P extends string>({
   headingNote,
   children,
 }: Props<P>) {
+  const { t } = useTranslation('common');
   const region = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLElement>(null);
@@ -126,7 +128,7 @@ export function WorkspaceShell<P extends string>({
     <div
       className={`ws ws--${layout}`}
       role="region"
-      aria-label={`${name} workspace`}
+      aria-label={t('workspace', { name })}
       ref={region}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -141,7 +143,7 @@ export function WorkspaceShell<P extends string>({
           <button
             type="button"
             className="button button--quiet ws__back"
-            aria-label={`Back to ${doc.name}`}
+            aria-label={t('backTo', { name: doc.name })}
             onClick={() => {
               onClose(false);
             }}
@@ -155,8 +157,8 @@ export function WorkspaceShell<P extends string>({
         <button
           type="button"
           className="button button--quiet ws__close"
-          aria-label={`Close the ${lower} workspace`}
-          data-tip="Close (Esc)"
+          aria-label={t('closeWorkspace', { name: lower })}
+          data-tip={t('closeEsc')}
           onClick={() => {
             onClose(true);
           }}
@@ -172,11 +174,8 @@ export function WorkspaceShell<P extends string>({
             setStripFolded(!e.currentTarget.open);
           }}
         >
-          <summary
-            className="ws__strip-summary"
-            data-tip="The document as a ribbon: fold or unfold"
-          >
-            Map
+          <summary className="ws__strip-summary" data-tip={t('stripTip')}>
+            {t('map')}
           </summary>
           {!stripFolded && <MapStrip doc={doc} height={STRIP_HEIGHT[layout]} />}
         </details>
@@ -184,7 +183,7 @@ export function WorkspaceShell<P extends string>({
       <div
         className="ws__rail"
         role="tablist"
-        aria-label={`${name} workspace pages`}
+        aria-label={t('workspacePages', { name })}
         aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         ref={rail}
         onKeyDown={onRailKeyDown}

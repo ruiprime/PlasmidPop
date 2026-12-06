@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 
 import {
@@ -58,6 +59,7 @@ interface DoubleDigestsProps {
  * the map and the Digest page follow.
  */
 export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: DoubleDigestsProps) {
+  const { t } = useTranslation('digest');
   const gel = useGelOptions();
   const { documentId } = useEditorState();
   // Remembered: the Enzymes page's **Find a partner ›** sets it before the page is shown.
@@ -137,7 +139,7 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
           gel,
         ),
         label: name,
-        ...pickPiece(pieces, `${name} alone: `),
+        ...pickPiece(pieces, t('alone', { name }), t),
       };
     };
     return [
@@ -145,17 +147,20 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
       alone(picked.second, b),
       {
         profile: picked.profile,
-        label: 'Both',
-        ...pickPiece(digestFragments([...a, ...b], doc.length, doc.topology), 'Both: '),
+        label: t('both'),
+        ...pickPiece(
+          digestFragments([...a, ...b], doc.length, doc.topology),
+          t('lanePrefix', { name: t('both') }),
+          t,
+        ),
       },
     ];
-  }, [picked, pairable, doc.length, doc.topology, gel]);
+  }, [picked, pairable, doc.length, doc.topology, gel, t]);
 
   if (pairable.length < 2) {
     return (
       <p className="panel__note" data-testid="double-digests">
-        Fewer than two enzymes cut {doc.name} {MAX_PAIR_CUTS} times or fewer, so there is nothing to
-        pair. Methylation can leave fewer: see Grown in above.
+        {t('noPartners', { name: doc.name, max: MAX_PAIR_CUTS })}
       </p>
     );
   }
@@ -170,19 +175,19 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
     <div className="pairs-ws" data-testid="double-digests">
       <div className="panel__form">
         <label>
-          <span>Pair</span>
+          <span>{t('pair')}</span>
           <select
             className="panel__select"
             value={anchor?.name ?? ''}
-            data-tip="Pairs among the enzymes listed, or the best partners for one enzyme"
+            data-tip={t('pairSelectTip')}
             onChange={(e) => {
               setAnchorName(e.target.value);
             }}
           >
-            <option value="">any two listed enzymes</option>
+            <option value="">{t('anyPair')}</option>
             {pairable.map((r) => (
               <option key={r.name} value={r.name}>
-                {r.name} with a partner
+                {t('withPartner', { name: r.name })}
               </option>
             ))}
           </select>
@@ -197,35 +202,28 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
               setAnchorName(offer.name);
             }}
           >
-            Find a partner for {offer.name}
+            {t('findNamedPartner', { name: offer.name })}
           </button>
         </p>
       )}
       {anchor === undefined && poolSize < 2 ? (
-        <p className="panel__note">
-          Fewer than two of the enzymes listed cut {MAX_PAIR_CUTS} times or fewer.
-        </p>
+        <p className="panel__note">{t('fewListed', { max: MAX_PAIR_CUTS })}</p>
       ) : pairs.length === 0 ? (
         <p className="panel__note">
-          {anchor === undefined
-            ? 'No pair of the enzymes listed gives a lane that can be read at a glance.'
-            : `No enzyme with ${anchor.name} gives a lane that can be read at a glance.`}
+          {anchor === undefined ? t('noClearPair') : t('noClearNamed', { name: anchor.name })}
         </p>
       ) : (
         <>
           <div className="tablewrap pairs-ws__scroll">
-            <table className="wst dt" role="grid" aria-label="Double digests">
+            <table className="wst dt" role="grid" aria-label={t('pairs')}>
               <thead>
                 <tr>
-                  <th className="wst__th">Enzyme 1</th>
-                  <th className="wst__th">Enzyme 2</th>
-                  <th
-                    className="wst__th"
-                    data-tip="The bands the digest with both would give, best separated first; a ⚠ is a lane that hides something"
-                  >
-                    Bands
+                  <th className="wst__th">{t('enzymeOne')}</th>
+                  <th className="wst__th">{t('enzymeTwo')}</th>
+                  <th className="wst__th" data-tip={t('pairBandsTip')}>
+                    {t('bands')}
                   </th>
-                  <th className="wst__th" aria-label="Tick" />
+                  <th className="wst__th" aria-label={t('tick')} />
                 </tr>
               </thead>
               <tbody ref={body} onKeyDown={onKeyDown}>
@@ -267,16 +265,12 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
                           type="button"
                           className="button button--quiet button--small"
                           disabled={both}
-                          data-tip={
-                            both
-                              ? 'These two are what is ticked; the Digest page is their digest'
-                              : `Tick ${first} and ${second} alone, to see their digest on the Digest page`
-                          }
+                          data-tip={both ? t('pairTicked') : t('pairTickTip', { first, second })}
                           onClick={() => {
                             editorStore.setShownEnzymes([first, second]);
                           }}
                         >
-                          {both ? 'Ticked' : 'Tick both'}
+                          {t(both ? 'ticked' : 'tickBoth')}
                         </button>
                       </td>
                     </tr>
@@ -289,29 +283,26 @@ export function DoubleDigests({ listed, pairable, cuts, doc, shownEnzymes }: Dou
             <div className="pairs-ws__gel">
               <Gel lanes={lanes} scale={GEL_SCALE} />
               <p className="panel__note panel__note--quiet">
-                {picked.first} + {picked.second}, beside each enzyme alone. Select another pair to
-                draw its lanes; the ticks are not changed.
+                {t('pickedPair', { first: picked.first, second: picked.second })}
               </p>
             </div>
           )}
         </>
       )}
       <p className="panel__note panel__note--quiet">
-        {anchor === undefined ? (
-          <>
-            Pairs of the listed enzymes that cut {MAX_PAIR_CUTS} times or fewer, best separated
-            first
-            {poolSize > MAX_PAIR_CANDIDATES
-              ? ` — the ${MAX_PAIR_CANDIDATES} that cut least of ${poolSize.toLocaleString()}; narrow the list to pair the others`
-              : ''}
-            .
-          </>
-        ) : (
-          <>
-            Partners for {anchor.name} among all {(pairable.length - 1).toLocaleString()} enzymes
-            that cut {MAX_PAIR_CUTS} times or fewer, whatever the list shows, best separated first.
-          </>
-        )}
+        {anchor === undefined
+          ? t('listedPairs', {
+              max: MAX_PAIR_CUTS,
+              limit:
+                poolSize > MAX_PAIR_CANDIDATES
+                  ? t('pairLimit', { shown: MAX_PAIR_CANDIDATES, total: poolSize.toLocaleString() })
+                  : '',
+            })
+          : t('namedPartners', {
+              name: anchor.name,
+              max: MAX_PAIR_CUTS,
+              total: (pairable.length - 1).toLocaleString(),
+            })}
       </p>
     </div>
   );

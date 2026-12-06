@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
+
 import { openPastedText, openText } from '../openFile';
 import { editorStore } from '../state/editorStore';
 import { OpenErrorBanner } from './OpenErrorBanner';
@@ -69,6 +71,28 @@ describe('OpenErrorBanner', () => {
       openPastedText('this is not a sequence 12345 !!');
     });
     expect(screen.getByRole('alert').textContent).toContain('Pasted text');
+  });
+
+  it('updates an existing paste error and its actions when the language changes', () => {
+    const previous = getLanguagePreference();
+    try {
+      render(<OpenErrorBanner />);
+      act(() => {
+        setLanguagePreference('zh-CN');
+        openPastedText('!123!');
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('粘贴的文本');
+      expect(screen.getByRole('button', { name: '支持的文件格式' })).toBeInTheDocument();
+      act(() => {
+        setLanguagePreference('en');
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('Pasted text');
+      expect(screen.getByRole('button', { name: 'Supported formats' })).toBeInTheDocument();
+    } finally {
+      act(() => {
+        setLanguagePreference(previous);
+      });
+    }
   });
 
   it('opens the guide at the supported formats', () => {

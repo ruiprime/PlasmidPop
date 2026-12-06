@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   AGAROSE_PERCENTAGES,
   type DigestProfile,
@@ -191,6 +192,7 @@ function laneName(label: string, shared: boolean): string {
  * picture by whoever draws it.
  */
 export function Gel({ lanes, scale = 1 }: Props) {
+  const { t } = useTranslation('digest');
   const options = useGelOptions();
   const { gelAgarose, gelLadder } = useEditorState();
   const shared = lanes.length > 1;
@@ -227,14 +229,17 @@ export function Gel({ lanes, scale = 1 }: Props) {
         viewBox={`0 0 ${width} ${HEIGHT}`}
         style={{ maxWidth: Math.round(width * SCALE * scale) }}
         role="group"
-        aria-label={`${lanes
-          .map(
-            (l) =>
-              `${l.label}: ${l.profile.bands
-                .map((b) => `${bandLabel(b)}${isSecondaryBand(l, b) ? ' (secondary)' : ''}`)
-                .join(', ')} bp`,
-          )
-          .join('; ')}; beside a ${ladder.name} ladder`}
+        aria-label={t('gelDescription', {
+          lanes: lanes
+            .map(
+              (l) =>
+                `${l.label}: ${l.profile.bands
+                  .map((b) => `${bandLabel(b)}${isSecondaryBand(l, b) ? t('secondaryMark') : ''}`)
+                  .join(', ')} bp`,
+            )
+            .join(t('listSeparator')),
+          name: ladder.name,
+        })}
         preserveAspectRatio="xMidYMid meet"
       >
         <rect className="gel__slab" x={SLAB_LEFT} y={0} width={slabW} height={SLAB_H} rx={2} />
@@ -280,7 +285,7 @@ export function Gel({ lanes, scale = 1 }: Props) {
                 const name = `${bandLabel(band)} bp`;
                 const secondary = isSecondaryBand(lane, band);
                 const title = secondary
-                  ? `${shared ? `${lane.label}: ` : ''}${name}: predicted secondary product`
+                  ? t('secondaryProduct', { lane: shared ? `${lane.label}: ` : '', name })
                   : (lane.pickTitle?.(band) ??
                     `${shared ? `${lane.label}: ` : ''}${name}: ${band.fragments.join(' + ')} bp`);
                 const body = (
@@ -379,8 +384,8 @@ export function Gel({ lanes, scale = 1 }: Props) {
             <select
               className="panel__select"
               value={gelAgarose}
-              aria-label="Agarose"
-              data-tip="The gel percentage: a thicker gel separates small fragments and loses large ones"
+              aria-label={t('agarose')}
+              data-tip={t('agaroseTip')}
               onChange={(e) => {
                 const v = Number(e.target.value);
                 if (isAgarosePercent(v)) editorStore.setGelAgarose(v);
@@ -388,7 +393,7 @@ export function Gel({ lanes, scale = 1 }: Props) {
             >
               {AGAROSE_PERCENTAGES.map((p) => (
                 <option key={p} value={p}>
-                  {p} % agarose
+                  {t('agarosePercent', { percent: p })}
                 </option>
               ))}
             </select>
@@ -397,21 +402,22 @@ export function Gel({ lanes, scale = 1 }: Props) {
             <select
               className="panel__select"
               value={gelLadder}
-              aria-label="Ladder"
+              aria-label={t('ladder')}
               onChange={(e) => {
                 if (isLadderChoice(e.target.value)) editorStore.setGelLadder(e.target.value);
               }}
             >
               {LADDER_CHOICES.map((l) => (
                 <option key={l} value={l}>
-                  {l === 'auto' ? `Ladder: ${ladder.name} (to fit)` : `${l} ladder`}
+                  {l === 'auto'
+                    ? t('ladderAuto', { name: ladder.name })
+                    : t('ladderManual', { name: l })}
                 </option>
               ))}
             </select>
           </label>
         </span>
-        Calculated, not measured: band positions and how brightly each one stains are a model of a{' '}
-        {gelAgarose} % gel.
+        {t('gelCaption', { percent: gelAgarose })}
       </figcaption>
     </figure>
   );

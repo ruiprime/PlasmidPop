@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { type SeqDocument } from '@/core';
@@ -29,6 +30,7 @@ interface Props {
  * preview — on a canvas at the strip's width, and follows them live.
  */
 export function MapStrip({ doc, height, fixed = false }: Props) {
+  const { t } = useTranslation('common');
   const live = useEditorState();
   const selection = fixed ? null : live.selection;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -103,7 +105,7 @@ export function MapStrip({ doc, height, fixed = false }: Props) {
         className="map-strip__canvas"
         style={{ width, height }}
         role="img"
-        aria-label={`Map strip of ${doc.name}`}
+        aria-label={t('mapStrip', { name: doc.name })}
       />
     </div>
   );

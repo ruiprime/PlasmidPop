@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 
 import {
@@ -12,7 +13,7 @@ import {
 } from '@/core';
 
 import type { WorkspaceLayout } from '../workspaceController';
-import { CUT_COUNT_OPTIONS, cutCountPhrase, isCutCountFilter } from '../state/cutFilter';
+import { CUT_COUNT_OPTIONS, isCutCountFilter } from '../state/cutFilter';
 import { type EnzymeSort } from '../state/enzymeSort';
 import { editorStore } from '../state/editorStore';
 import { useRemembered } from '../state/panelMemory';
@@ -22,6 +23,8 @@ import { type EnzymeList, pickPiece } from './enzymeList';
 import {
   MAX_SHOW_LISTED,
   MAX_SITES_SHOWN,
+  blockedSiteNote,
+  cutSiteTip,
   countMarked,
   describeOthers,
   describeSite,
@@ -94,18 +97,19 @@ function siteContext(doc: SeqDocument, site: CutSite, length: number) {
 
 /** The filters, the supplier, and the buttons that tick the list. */
 function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
+  const { t } = useTranslation('digest');
   const { enzymeSetInfo, enzymeCutFilter, enzymeGroupIsoschizomers: grouped } = useEditorState();
   const { filter, setFilter, supplier, rows } = list;
   return (
     <div className="panel__controls enz-bar">
       <div className="panel__form">
         <label>
-          <span>Filter</span>
+          <span>{t('filter')}</span>
           <input
             className="panel__search"
             type="search"
-            placeholder="Enzyme or site"
-            aria-label="Filter enzymes"
+            placeholder={t('searchHint')}
+            aria-label={t('filterEnzymes')}
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
@@ -113,11 +117,11 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
           />
         </label>
         <label>
-          <span>Cuts</span>
+          <span>{t('cuts')}</span>
           <select
             className="panel__select"
             value={enzymeCutFilter}
-            data-tip="List only the enzymes that cut this many times — two for a diagnostic digest, one for a cloning site"
+            data-tip={t('cutFilterTip')}
             onChange={(e) => {
               editorStore.setEnzymeCutFilter(
                 isCutCountFilter(e.target.value) ? e.target.value : 'any',
@@ -126,14 +130,14 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
           >
             {CUT_COUNT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(`cuts-${o.value}`)}
               </option>
             ))}
           </select>
         </label>
         {enzymeSetInfo.suppliers.length > 0 && (
           <label>
-            <span>Sold by</span>
+            <span>{t('soldBy')}</span>
             <select
               className="panel__select"
               value={supplier}
@@ -141,7 +145,7 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
                 editorStore.setEnzymeSupplier(e.target.value);
               }}
             >
-              <option value="">Any supplier</option>
+              <option value="">{t('anySupplier')}</option>
               {enzymeSetInfo.suppliers.map((sup) => (
                 <option key={sup.code} value={sup.code}>
                   {sup.name}
@@ -154,12 +158,12 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
           type="button"
           className={`button button--small button--toggle${grouped ? ' button--toggle-on' : ''}`}
           aria-pressed={grouped}
-          data-tip="Enzymes that cut the same site in the same place give the same fragments and ends; list them as one row"
+          data-tip={t('isoTip')}
           onClick={() => {
             editorStore.setEnzymeGroupIsoschizomers(!grouped);
           }}
         >
-          Isoschizomers share a row
+          {t('groupIso')}
         </button>
       </div>
       <div className="panel__buttons">
@@ -169,14 +173,14 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
           disabled={rows.length > MAX_SHOW_LISTED}
           data-tip={
             rows.length > MAX_SHOW_LISTED
-              ? `${rows.length.toLocaleString()} enzymes is more than the views can label; filter the list first`
-              : 'Tick every enzyme in the list'
+              ? t('tooMany', { count: rows.length })
+              : t('tickListedTip')
           }
           onClick={() => {
             editorStore.setShownEnzymes(rows.map((g) => g.enzyme.name));
           }}
         >
-          Show listed
+          {t('showListed')}
         </button>
         <button
           type="button"
@@ -185,7 +189,7 @@ function EnzymeFilterBar({ list }: { readonly list: EnzymeList }) {
             editorStore.setShownEnzymes([]);
           }}
         >
-          Hide all
+          {t('hideAll')}
         </button>
       </div>
     </div>
@@ -208,6 +212,7 @@ interface TableProps {
  * panel's, so a choice made in either is made in both.
  */
 export function EnzymeTable({ doc, list, layout = 'split', onPartner }: TableProps) {
+  const { t } = useTranslation('digest');
   const { ready } = list;
   return (
     <>
@@ -216,7 +221,7 @@ export function EnzymeTable({ doc, list, layout = 'split', onPartner }: TablePro
       {ready ? (
         <EnzymeGrid doc={doc} list={list} layout={layout} onPartner={onPartner} />
       ) : (
-        <p className="panel__note">Scanning for restriction sites…</p>
+        <p className="panel__note">{t('scanning')}</p>
       )}
     </>
   );
@@ -232,6 +237,7 @@ function EnzymeGrid({ doc, list, layout, onPartner }: TableProps) {
     enzymeSort,
     enzymeSortReversed: reversed,
   } = useEditorState();
+  const { t } = useTranslation('digest');
   const { needle, supplier, rows, listedEnzymes, nonCutters } = list;
   const [selected, select] = useRemembered('enzymes.selected', documentId, '');
   const phone = layout === 'phone';
@@ -314,51 +320,32 @@ function EnzymeGrid({ doc, list, layout, onPartner }: TableProps) {
     <div className="enz-ws">
       <div className="enz-ws__main">
         <div className="tablewrap enz-ws__scroll" ref={attachScroller}>
-          <table className="wst dt" role="grid" aria-label="Enzymes">
+          <table className="wst dt" role="grid" aria-label={t('enzymes')}>
             <thead>
               <tr>
-                <th className="wst__th" aria-label="Ticked" />
-                <SortTh column="name" sort={sort} onSort={onSort} tip="Alphabetically">
-                  Name
+                <th className="wst__th" aria-label={t('ticked')} />
+                <SortTh column="name" sort={sort} onSort={onSort} tip={t('alphaTip')}>
+                  {t('name')}
                 </SortTh>
-                <th className="wst__th" data-tip="Recognition site, 5′→3′ on the top strand">
-                  Site
+                <th className="wst__th" data-tip={t('recognitionTip')}>
+                  {t('site')}
                 </th>
-                <SortTh
-                  column="overhang"
-                  sort={sort}
-                  onSort={onSort}
-                  tip="The end the cut leaves; sorted, blunt first, then 5′, then 3′, the shorter first"
-                >
-                  Overhang
+                <SortTh column="overhang" sort={sort} onSort={onSort} tip={t('overhangSort')}>
+                  {t('overhang')}
                 </SortTh>
-                <SortTh
-                  column="cuts"
-                  sort={sort}
-                  onSort={onSort}
-                  numeric
-                  tip="How many times it cuts this DNA; sorted, fewest first"
-                >
-                  Cuts
+                <SortTh column="cuts" sort={sort} onSort={onSort} numeric tip={t('countSort')}>
+                  {t('cuts')}
                 </SortTh>
-                <th
-                  className="wst__th"
-                  data-tip="The base each cut is after; click to select the site"
-                >
-                  Positions
+                <th className="wst__th" data-tip={t('positionTip')}>
+                  {t('positions')}
                 </th>
                 {methylation && (
-                  <th className="wst__th" data-tip="Sites Dam or Dcm methylation may block">
+                  <th className="wst__th" data-tip={t('hostBlockTip')}>
                     Dam/Dcm
                   </th>
                 )}
-                <SortTh
-                  column="bands"
-                  sort={sort}
-                  onSort={onSort}
-                  tip="The bands the enzyme alone would give; sorted, the enzymes whose bands are furthest apart on a gel first"
-                >
-                  Bands
+                <SortTh column="bands" sort={sort} onSort={onSort} tip={t('bandSort')}>
+                  {t('bands')}
                 </SortTh>
               </tr>
             </thead>
@@ -389,19 +376,18 @@ function EnzymeGrid({ doc, list, layout, onPartner }: TableProps) {
           </table>
         </div>
         <p className="panel__note" role="status">
-          {listedEnzymes.toLocaleString()} of {enzymeSetInfo.count.toLocaleString()} enzymes{' '}
-          {cutCountPhrase(enzymeCutFilter)}
-          {supplier === '' ? '' : ' and are sold by that supplier'}
-          {rows.length < listedEnzymes
-            ? `, in ${rows.length.toLocaleString()} rows with isoschizomers together`
-            : ''}
-          . {nonCutters.toLocaleString()} do not cut.
+          {t('listStatus', {
+            shown: listedEnzymes.toLocaleString(),
+            total: enzymeSetInfo.count.toLocaleString(),
+            phrase: t(`phrase-${enzymeCutFilter}`),
+            supplier: supplier === '' ? '' : t('supplierStatus'),
+            grouped: rows.length < listedEnzymes ? t('groupedStatus', { count: rows.length }) : '',
+            none: nonCutters.toLocaleString(),
+          })}
         </p>
-        {rows.length === 0 && <p className="panel__note">No enzyme matches that.</p>}
+        {rows.length === 0 && <p className="panel__note">{t('noMatch')}</p>}
         {rows.length > 0 && selectedRow === undefined && (
-          <p className="panel__note panel__note--quiet">
-            Select an enzyme to see where it cuts, in full.
-          </p>
+          <p className="panel__note panel__note--quiet">{t('detailHint')}</p>
         )}
       </div>
       {selectedRow !== undefined && (
@@ -446,6 +432,7 @@ function EnzymeTr({
   const ticked = members.some((e) => shownEnzymes.has(e.name));
   const marked = isHostMethylationSensitive(enzyme.name) ? countMarked(marks) : 0;
   const kind = overhangKind(enzyme).replaceAll("'", '′');
+  const { t } = useTranslation('digest');
   const tab = stop ? 0 : -1;
   return (
     <tr
@@ -473,9 +460,9 @@ function EnzymeTr({
       <td>
         <input
           type="checkbox"
-          aria-label={`Tick ${enzyme.name}`}
+          aria-label={t('tickName', { name: enzyme.name })}
           tabIndex={tab}
-          data-tip="Tick to draw this enzyme's cut sites and to digest with it"
+          data-tip={t('tickTip')}
           checked={ticked}
           onChange={(e) => {
             tickRow(enzyme, members, shownEnzymes, e.target.checked);
@@ -487,22 +474,24 @@ function EnzymeTr({
         {members.length > 1 && (
           <span
             className="enzyme-row__more"
-            data-tip={`Same site and cut: ${describeOthers(enzyme, members)}`}
+            data-tip={t('sameSite', { names: describeOthers(enzyme, members, t) })}
           >
             {' '}
             +{members.length - 1}
           </span>
         )}
       </td>
-      <td className="panel__mono wst__seq" data-tip={enzymeFacts(enzyme).join('\n')}>
+      <td className="panel__mono wst__seq" data-tip={enzymeFacts(enzyme, t).join('\n')}>
         {enzyme.site}
       </td>
       <td
         data-tip={
-          kind === 'blunt' ? 'Blunt ends' : `${kind} overhang of ${overhangLength(enzyme)} bases`
+          kind === 'blunt'
+            ? t('bluntEnds')
+            : t('overhangLength', { kind, length: overhangLength(enzyme) })
         }
       >
-        {kind}
+        {kind === 'blunt' ? t('blunt') : kind}
       </td>
       <td className="wst__n">{count.toLocaleString()}</td>
       <td className="enz-cuts">
@@ -516,11 +505,7 @@ function EnzymeTr({
               type="button"
               tabIndex={tab}
               className={`link link--mono${hostMarks.length > 0 ? ' link--methylated' : ''}`}
-              data-tip={`Select the ${enzyme.name} site cut after base ${describeSite(s, doc)}${
-                hostMarks.length > 0
-                  ? ` — ${hostMarks.join(' and ')} methylation overlaps it, so it may not cut DNA grown in a ${hostMarks.map((h) => h.toLowerCase()).join('+/')}+ strain of E. coli`
-                  : ''
-              }`}
+              data-tip={cutSiteTip(enzyme.name, describeSite(s, doc), hostMarks, t)}
               onClick={() => {
                 selectCutSite(s);
               }}
@@ -531,7 +516,10 @@ function EnzymeTr({
           );
         })}
         {count > sites && (
-          <span className="enzyme-row__more" data-tip={`${enzyme.name} cuts ${count} times in all`}>
+          <span
+            className="enzyme-row__more"
+            data-tip={t('totalCuts', { name: enzyme.name, count })}
+          >
             +{count - sites}
           </span>
         )}
@@ -539,13 +527,9 @@ function EnzymeTr({
       {methylation && (
         <td
           className={marked > 0 ? 'dt__warn' : undefined}
-          data-tip={
-            marked > 0
-              ? 'Most laboratory E. coli strains methylate GATC (Dam) and CCWGG (Dcm). Grow the plasmid in a dam–/dcm– strain, or use an isoschizomer that is not sensitive, to cut these sites.'
-              : undefined
-          }
+          data-tip={marked > 0 ? t('blockedTip') : undefined}
         >
-          {marked > 0 ? `${marked} of ${count}` : ''}
+          {marked > 0 ? t('siteFraction', { marked, count }) : ''}
         </td>
       )}
       <td className="enz-bands">
@@ -570,6 +554,7 @@ interface DetailProps {
  */
 function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
   const { shownEnzymes, enzymeSetInfo } = useEditorState();
+  const { t } = useTranslation('digest');
   const headId = useId();
   const { enzyme, members, count, site, host: marks, profile } = row;
   const ticked = members.some((e) => shownEnzymes.has(e.name));
@@ -583,10 +568,10 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
             {
               profile: lane,
               label: enzyme.name,
-              ...pickPiece(digestFragments(cutAt(row), doc.length, doc.topology), ''),
+              ...pickPiece(digestFragments(cutAt(row), doc.length, doc.topology), '', t),
             },
           ],
-    [lane, enzyme.name, cutAt, row, doc.length, doc.topology],
+    [lane, enzyme.name, cutAt, row, doc.length, doc.topology, t],
   );
   const shown = firstSites(site, count, MAX_DETAIL_SITES);
   const others = members.filter((e) => e !== enzyme).map((e) => e.name);
@@ -599,34 +584,35 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
       <div className="detail__head">
         <strong id={headId}>{enzyme.name}</strong>
         <span className="dnote">
-          {enzyme.site} · {kind === 'blunt' ? 'blunt' : `${kind} overhang`} · cuts{' '}
-          {count === 1 ? 'once' : `${count.toLocaleString()} times`}
+          {t('cutDetail', {
+            site: enzyme.site,
+            kind: kind === 'blunt' ? t('blunt') : t('overhangKind', { kind }),
+            count,
+          })}
         </span>
         <span className="detail__show panel__buttons">
           <button
             type="button"
             className="button button--quiet button--small"
-            data-tip="Draw this enzyme's cut sites and digest with it"
+            data-tip={t('drawTip')}
             onClick={() => {
               tickRow(enzyme, members, shownEnzymes, !ticked);
             }}
           >
-            {ticked ? 'Untick' : 'Tick'}
+            {t(ticked ? 'untick' : 'tick')}
           </button>
           <button
             type="button"
             className="button button--quiet button--small"
             disabled={!canPair}
             data-tip={
-              canPair
-                ? `The Double page, with the best partners for ${enzyme.name} among the enzymes that cut three times or fewer`
-                : `${enzyme.name} cuts too often (or every site is blocked by methylation) to pair`
+              canPair ? t('pairTip', { name: enzyme.name }) : t('noPairTip', { name: enzyme.name })
             }
             onClick={() => {
               onPartner(enzyme.name);
             }}
           >
-            Find a partner ›
+            {t('findPartner')}
           </button>
         </span>
       </div>
@@ -634,30 +620,23 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
         <div className="enz-detail__facts">
           <ul className="enz-detail__list">
             {/* The first fact is the overhang, which the head above already says. */}
-            {enzymeFacts(enzyme, Infinity, enzymeSetInfo.suppliers)
+            {enzymeFacts(enzyme, t, Infinity, enzymeSetInfo.suppliers)
               .slice(1)
               .map((fact) => (
                 <li key={fact}>{fact}</li>
               ))}
-            {others.length > 0 && <li>Same site and cut: {others.join(', ')}</li>}
+            {others.length > 0 && <li>{t('sameSite', { names: others.join(', ') })}</li>}
             {marked > 0 && (
-              <li className="enzyme-row__methylation">
-                {marked === count
-                  ? count === 1
-                    ? 'Its site'
-                    : `All ${count} sites`
-                  : `${marked} of ${count} sites`}{' '}
-                may be blocked by Dam/Dcm methylation
-              </li>
+              <li className="enzyme-row__methylation">{blockedSiteNote(count, marked, t)}</li>
             )}
           </ul>
           <div className="enz-detail__sites">
-            <table className="dt" aria-label={`${enzyme.name} sites`}>
+            <table className="dt" aria-label={t('enzymeSites', { name: enzyme.name })}>
               <thead>
                 <tr>
-                  <th>Cut after</th>
-                  <th>Strand</th>
-                  <th>Site in the sequence</th>
+                  <th>{t('cutAfter')}</th>
+                  <th>{t('strand')}</th>
+                  <th>{t('siteContext')}</th>
                   <th>Dam/Dcm</th>
                   <th />
                 </tr>
@@ -669,7 +648,7 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
                   return (
                     <tr key={i}>
                       <td className="wst__n">{describeSite(s, doc)}</td>
-                      <td>{s.strand}</td>
+                      <td>{t(s.strand === 'forward' ? 'forward' : 'reverse')}</td>
                       <td className="panel__mono dt__seq">
                         {context.before}
                         <strong>{context.site}</strong>
@@ -682,12 +661,15 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
                         <button
                           type="button"
                           className="link"
-                          aria-label={`Select the ${enzyme.name} site cut after base ${describeSite(s, doc)}`}
+                          aria-label={t('selectSite', {
+                            name: enzyme.name,
+                            position: describeSite(s, doc),
+                          })}
                           onClick={() => {
                             selectCutSite(s);
                           }}
                         >
-                          Select
+                          {t('select')}
                         </button>
                       </td>
                     </tr>
@@ -697,7 +679,10 @@ function EnzymeDetail({ doc, list, row, onPartner }: DetailProps) {
             </table>
             {count > shown.length && (
               <p className="panel__note panel__note--quiet">
-                The first {shown.length.toLocaleString()} of {count.toLocaleString()} sites.
+                {t('firstSites', {
+                  shown: shown.length.toLocaleString(),
+                  total: count.toLocaleString(),
+                })}
               </p>
             )}
           </div>

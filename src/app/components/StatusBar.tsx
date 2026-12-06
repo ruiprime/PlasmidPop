@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 
 import {
@@ -43,14 +45,19 @@ function selectionGc(
   return gc === null ? '' : `, GC ${formatGc(gc)}`;
 }
 
-function describeSelection(doc: SeqDocument, selection: { start: number; end: number }): string {
+function describeSelection(
+  doc: SeqDocument,
+  selection: { start: number; end: number },
+  t: TFunction,
+  locale: string,
+): string {
   if (selection.start === selection.end) {
-    return `Cursor after ${unitName(doc.alphabet)} ${selection.start.toLocaleString()}`;
+    return t('cursor', { unit: t(unitName(doc.alphabet)), position: selection.start });
   }
   const length = selection.end - selection.start;
   const from = selection.start + 1;
   const to = oneBasedEnd(selection.end, doc.length);
-  return `${formatLength(length, doc.alphabet)} selected, ${from.toLocaleString()} to ${to.toLocaleString()}`;
+  return t('selection', { length: formatLength(length, doc.alphabet, locale), from, to });
 }
 
 /**
@@ -66,27 +73,30 @@ function WarningReport({
   readonly fileName: string | null;
 }) {
   const [copied, setCopied] = useState(false);
+  const { t } = useTranslation('common');
+  const { t: filesT } = useTranslation('files');
   const report = warningReport(warningFacts(warnings, fileName), currentEnvironment());
   return (
     <p className="statusbar__report">
-      Content may have been left out.{' '}
-      {canMailReport() && <a href={mailtoUrl(REPORT_ADDRESS, report)}>Report this problem</a>}{' '}
+      {t('contentOmitted')}{' '}
+      {canMailReport() && <a href={mailtoUrl(REPORT_ADDRESS, report)}>{filesT('error.report')}</a>}{' '}
       <button
         type="button"
         className="button button--quiet"
-        data-tip="Copies a short report with no file name or file content, to paste into an email"
+        data-tip={filesT('error.copyTip')}
         onClick={() => {
           copyText(report.body);
           setCopied(true);
         }}
       >
-        {copied ? 'Copied' : 'Copy report'}
+        {copied ? filesT('error.copied') : filesT('error.copy')}
       </button>
     </p>
   );
 }
 
 export function StatusBar({ doc }: Props) {
+  const { t, i18n } = useTranslation('common');
   const { selection, warnings, error, errorCountdown, fileName, front, readConfidentQuality } =
     useEditorState();
   const [showWarnings, setShowWarnings] = useState(false);
@@ -111,7 +121,7 @@ export function StatusBar({ doc }: Props) {
         <ul className="statusbar__warnings">
           {warnings.map((w, i) => (
             <li key={i}>
-              {w.line === undefined ? '' : `Line ${w.line}: `}
+              {w.line === undefined ? '' : t('atLine', { line: w.line })}
               {w.message}
             </li>
           ))}
@@ -123,12 +133,12 @@ export function StatusBar({ doc }: Props) {
       <div className="statusbar__row">
         <span className="statusbar__selection">
           {front === 'bench'
-            ? 'Cloning Bench'
+            ? t('cloningBench')
             : doc === null
-              ? 'No sequence open'
+              ? t('noDoc')
               : selection === null
-                ? 'Nothing selected'
-                : `${describeSelection(doc, selection)}${gcText}`}
+                ? t('noSelection')
+                : `${describeSelection(doc, selection, t, i18n.language)}${gcText}`}
         </span>
         {error === null ? (
           <span />
@@ -155,8 +165,8 @@ export function StatusBar({ doc }: Props) {
             <button
               type="button"
               className="statusbar__dismiss"
-              aria-label="Dismiss"
-              data-tip="Dismiss"
+              aria-label={t('dismiss')}
+              data-tip={t('dismiss')}
               onClick={() => {
                 editorStore.dismissError();
               }}
@@ -190,7 +200,7 @@ export function StatusBar({ doc }: Props) {
                 setShowWarnings((v) => !v);
               }}
             >
-              {warnings.length === 1 ? '1 warning' : `${warnings.length} warnings`} while opening
+              {t('warnings', { count: warnings.length })}
             </button>
           )}
           {read !== null && (
@@ -205,7 +215,7 @@ export function StatusBar({ doc }: Props) {
             <span
               className="statusbar__checksum statusbar__checksum--pending"
               aria-busy="true"
-              data-tip="The molecule's SEGUID v2 name is being worked out."
+              data-tip={t('checksumWait')}
             >
               {`${doc.isProtein ? 'lsseguid' : doc.topology === 'circular' ? 'cdseguid' : 'ldseguid'}=…`}
             </span>
@@ -214,11 +224,7 @@ export function StatusBar({ doc }: Props) {
             <button
               type="button"
               className="button button--quiet statusbar__checksum"
-              data-tip={
-                doc?.isProtein === true
-                  ? `${checksum.text}\nThe protein's SEGUID v2 name: the same for these residues in either case. Click to copy it in full.`
-                  : `${checksum.text}\nThe molecule's SEGUID v2 name: the same for this sequence whatever origin it is written from and whichever strand is on top. Click to copy it in full.`
-              }
+              data-tip={`${checksum.text}\n${t(doc?.isProtein ? 'checksumProtein' : 'checksumNucleotide')}`}
               onClick={() => {
                 copyText(checksum.text);
                 setCopied(true);
@@ -227,7 +233,7 @@ export function StatusBar({ doc }: Props) {
                 }, 2000);
               }}
             >
-              {copied ? 'Checksum copied' : `${checksum.kind}=${checksum.short}…`}
+              {copied ? t('checksumCopied') : `${checksum.kind}=${checksum.short}…`}
             </button>
           )}
           {fileName !== null && <span className="statusbar__file">{fileName}</span>}

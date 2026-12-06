@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 
 import { parseCustomEnzyme } from '@/io';
@@ -13,12 +14,16 @@ import { describeEnzyme, notationOf } from './customEnzymeText';
  * `onClose` it is a section of a page, open, and has nothing to close.
  */
 export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void }) {
+  const { t } = useTranslation('digest');
   const { enzymeSetInfo } = useEditorState();
   const [name, setName] = useState('');
   const [notation, setNotation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const parsed = useMemo(() => parseCustomEnzyme(name, notation), [name, notation]);
+  const parsed = useMemo(
+    () => parseCustomEnzyme(name, notation, (key) => t(`validate-${key}`)),
+    [name, notation, t],
+  );
   const typed = notation.trim() !== '';
   // Only a site is worth complaining about while the name is still empty.
   const siteError = typed && !parsed.ok && name.trim() !== '' ? parsed.error : null;
@@ -43,17 +48,16 @@ export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void })
 
   return (
     <div className="panel__section custom-enzyme">
-      <h3 className="panel__heading">Add an enzyme</h3>
+      <h3 className="panel__heading">{t('addEnzyme')}</h3>
       <p className="panel__note">
-        Write the site as REBASE does: <code>G^AATTC</code>, <code>G^AATT_C</code> with the bottom
-        cut written out, or <code>GGTCTC(1/5)</code> for a Type IIS enzyme. IUPAC codes are fine.
+        <Trans ns="digest" i18nKey="rebaseNotation" components={{ code: <code /> }} />
       </p>
       <div className="panel__form">
         <label>
-          <span>Name</span>
+          <span>{t('name')}</span>
           <input
             type="text"
-            aria-label="Enzyme name"
+            aria-label={t('enzymeName')}
             placeholder="MyEnzI"
             value={name}
             onChange={(e) => {
@@ -63,10 +67,10 @@ export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void })
           />
         </label>
         <label>
-          <span>Site</span>
+          <span>{t('site')}</span>
           <input
             type="text"
-            aria-label="Recognition site in REBASE notation"
+            aria-label={t('recognitionNotation')}
             placeholder="G^AATTC"
             spellCheck={false}
             value={notation}
@@ -82,21 +86,17 @@ export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void })
         <div className="panel__note" data-testid="custom-enzyme-preview">
           <p className="panel__mono">{notationOf(preview)}</p>
           <ul>
-            {describeEnzyme(preview).map((line) => (
+            {describeEnzyme(preview, t).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         </div>
       )}
       {error !== null && <p className="panel__note panel__note--error">{error}</p>}
-      {saved !== null && (
-        <p className="panel__note">
-          Saved {saved}. It is in the sites list, digests and Golden Gate now.
-        </p>
-      )}
+      {saved !== null && <p className="panel__note">{t('savedEnzyme', { name: saved })}</p>}
       {enzymeSetInfo.custom.length > 0 && (
         <div className="custom-enzyme__list">
-          <p className="panel__note">Your enzymes:</p>
+          <p className="panel__note">{t('yourEnzymes')}</p>
           <ul>
             {enzymeSetInfo.custom.map((e) => (
               <li key={e.name}>
@@ -108,11 +108,11 @@ export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void })
                   className="link"
                   onClick={() => {
                     persistence.removeCustomEnzyme(e.name).catch(() => {
-                      setError(`Could not remove ${e.name}.`);
+                      setError(t('removeFailed', { name: e.name }));
                     });
                   }}
                 >
-                  Remove
+                  {t('remove')}
                 </button>
               </li>
             ))}
@@ -126,13 +126,13 @@ export function CustomEnzymeForm({ onClose }: { readonly onClose?: () => void })
           disabled={!parsed.ok || name.trim() === ''}
           onClick={save}
         >
-          Save enzyme
+          {t('saveEnzyme')}
         </button>
         {onClose !== undefined && (
           <>
             {' '}
             <button type="button" className="button button--quiet button--small" onClick={onClose}>
-              Close
+              {t('close')}
             </button>
           </>
         )}

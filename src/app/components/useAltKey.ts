@@ -46,3 +46,8 @@ export function useBindingLabel(actionId: string, shift = false): string {
   if (binding === undefined) return '';
   return formatBinding(shift ? withShift(binding) : binding);
 }
+
+/** Append the active shortcut while the action has a binding. */
+export function tipWithKey(text: string, key: string): string {
+  return key === '' ? text : `${text} (${key})`;
+}

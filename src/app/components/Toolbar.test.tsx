@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import { SeqDocument } from '@/core';
 
 import { editorStore } from '../state/editorStore';
-import { SHORT_WINDOW_QUERY, SHOW_IN_FORMAT_QUERY } from '../state/layout';
 import { useEditorState } from '../state/useEditorStore';
 import { Toolbar } from './Toolbar';
 
@@ -152,85 +151,29 @@ describe('the toolbar says what the edit marks cannot (#31)', () => {
   });
 });
 
-describe('the toolbar on a short window (#296)', () => {
-  // Answer the queries of a phone on its side, about 800 x 400.
-  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+describe('the document toolbar', () => {
   beforeEach(() => {
-    const matchMedia = (query: string): MediaQueryList =>
-      ({
-        matches: query === SHOW_IN_FORMAT_QUERY || query === SHORT_WINDOW_QUERY,
-        media: query,
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        dispatchEvent: () => false,
-      }) as Omit<MediaQueryList, 'addListener' | 'removeListener'> as MediaQueryList;
-    Object.defineProperty(window, 'matchMedia', {
-      value: matchMedia,
-      configurable: true,
-      writable: true,
-    });
     act(() => {
       editorStore.closeAllDocuments();
       editorStore.openDocument(PLASMID, 'pTest.gb');
     });
   });
-  afterEach(() => {
-    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
-    else Object.defineProperty(window, 'matchMedia', real);
-  });
 
-  it('moves Complement, Translations and Cut sites into Format and keeps the rest', () => {
+  it('keeps the document actions accessible when their labels collapse to icons', () => {
     render(<Bar />);
-    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Edits/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Format' }));
-    expect(screen.getByRole('menuitemcheckbox', { name: /^Complement/ })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemcheckbox', { name: /^Translations/ })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemcheckbox', { name: /^Cut sites/ })).toBeInTheDocument();
-  });
-
-  it('keeps them out of Format for a protein, which has none of the three', () => {
-    act(() => {
-      editorStore.openDocument(
-        SeqDocument.create({ name: 'pProt', sequence: 'MKVLAAGIVG', alphabet: 'protein' }),
-        'pProt.fasta',
-      );
-    });
-    render(<Bar />);
-    fireEvent.click(screen.getByRole('button', { name: 'Format' }));
-    expect(screen.queryByRole('menuitemcheckbox', { name: /^Complement/ })).toBeNull();
-  });
-});
-
-describe('the toolbar buttons that become icons on a narrow window (#489)', () => {
-  // The words are hidden by CSS from 1100 px down, which jsdom does not apply;
-  // what is checked is that each button has its drawing and a name of its own.
-  it('names each one and carries a drawing beside its words', () => {
-    act(() => {
-      editorStore.closeAllDocuments();
-      editorStore.openDocument(PLASMID, 'pTest.gb');
-    });
-    const { container } = render(<Bar />);
-    for (const name of ['File', 'Format', 'Edits', 'Complement', 'Translations', 'Cut sites']) {
+    for (const name of ['File', 'Format', 'Edits']) {
       const button = screen.getByRole('button', { name });
       expect(button.querySelector('svg.toolbar__icon')).not.toBeNull();
       expect(button.querySelector('.toolbar__label')?.textContent).toBe(name);
     }
-    expect(container.querySelectorAll('.toolbar__icon')).toHaveLength(6);
   });
-});
 
-describe('the toolbar on a wide window', () => {
-  it('has the three toggles as its own buttons and not in Format', () => {
-    act(() => {
-      editorStore.closeAllDocuments();
-      editorStore.openDocument(PLASMID, 'pTest.gb');
-    });
+  it('leaves view and track controls to the editor', () => {
     render(<Bar />);
-    expect(screen.getByRole('group', { name: 'Show' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Format' }));
-    expect(screen.queryByRole('menuitemcheckbox', { name: /^Complement/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^View:/ })).toBeNull();
+    for (const name of ['Sequence', 'Map', 'Both', 'Complement', 'Translations', 'Cut sites']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });

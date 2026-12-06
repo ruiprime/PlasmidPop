@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
+import i18n from '@/i18n';
 import { type CutSite, SeqDocument, activeEnzymes, getEnzyme } from '@/core';
 
 import { openEnzymeWorkspace } from '../enzymeWorkspace';
@@ -64,6 +65,39 @@ describe('the Digest page (item 133, E5)', () => {
     .slice(0, 5)
     .map((e) => e.name);
   const sites = names.map((n, i) => at(n, i * 100 + 1));
+
+  it('switches an open digest and its gel between languages without resetting the analysis', async () => {
+    open(line, sites, 'digest');
+    const selected = [...editorStore.getState().shownEnzymes];
+    const fragmentCount = rowsOf('Fragments').length;
+    const ladder = editorStore.getState().gelLadder;
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('zh-CN');
+      });
+      expect(rowsOf('酶切片段')).toHaveLength(fragmentCount);
+      const chips = screen.getByRole('list', { name: '已勾选的限制酶' });
+      expect(within(chips).getAllByRole('listitem')).toHaveLength(selected.length);
+      for (const name of selected) expect(chips).toHaveTextContent(name);
+      expect(screen.getByTestId('gel-reading')).toHaveTextContent('凝胶');
+      expect(screen.getByRole('combobox', { name: '琼脂糖浓度' })).toBeVisible();
+      fireEvent.change(screen.getByRole('combobox', { name: 'DNA 分子量标准' }), {
+        target: { value: '100 bp' },
+      });
+      expect(screen.getByRole('checkbox', { name: '部分酶切' })).toBeEnabled();
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+      expect(screen.getByRole('combobox', { name: 'Ladder' })).toHaveValue('100 bp');
+      expect(rowsOf('Fragments')).toHaveLength(fragmentCount);
+      expect([...editorStore.getState().shownEnzymes]).toEqual(selected);
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+        editorStore.setGelLadder(ladder);
+      });
+    }
+  });
 
   it('lists the ticked enzymes as chips, each with a × that unticks it', () => {
     open(line, sites, 'digest');
@@ -341,6 +375,7 @@ describe('the Table page (item 133, E5)', () => {
   const line = SeqDocument.create({ name: 'target', sequence: 'ACGT'.repeat(1000) });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await persistence.removeCustomEnzyme('MyEco');
   });
 
@@ -359,18 +394,20 @@ describe('the Table page (item 133, E5)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Recognition site in REBASE notation' }), {
       target: { value: 'G^AATT_C' },
     });
+    const save = vi.spyOn(persistence, 'addCustomEnzyme');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save enzyme' }));
-      await new Promise((r) => setTimeout(r, 20));
+      await save.mock.results[0]?.value;
     });
     expect(screen.getByText(/Plus 1 of your own/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^Table/ })).toHaveTextContent('1');
     const list = screen.getByText('Your enzymes:').parentElement;
     if (list === null) throw new Error('no list');
     expect(list).toHaveTextContent('MyEco');
+    const remove = vi.spyOn(persistence, 'removeCustomEnzyme');
     await act(async () => {
       fireEvent.click(within(list).getByRole('button', { name: 'Remove' }));
-      await new Promise((r) => setTimeout(r, 20));
+      await remove.mock.results[0]?.value;
     });
     expect(screen.queryByText('Your enzymes:')).toBeNull();
     expect(screen.getByRole('tab', { name: /^Table/ })).not.toHaveTextContent('1');
