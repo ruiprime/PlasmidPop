@@ -4,13 +4,13 @@ import {
   describe,
   document,
   escapeHtml,
-  guideSlug,
   relative,
   type LinkContext,
   type SiteSection,
   type SourcePage,
   type StaticFile,
 } from './staticGuide.ts';
+import { helpPath, type HelpLocale } from './helpPaths.ts';
 import { guideLinkTarget, parseMarkdown, plainText } from './markdown.ts';
 
 /**
@@ -70,20 +70,25 @@ export interface SampleFile {
   readonly content: string;
 }
 
-function pagePath(id: string | null): string {
-  return id === null ? 'tutorials/' : `tutorials/${id}/`;
+export function tutorialUrl(id: string | null, locale: HelpLocale = 'en'): string {
+  return SITE_URL + helpPath('tutorials', id, locale);
 }
 
-export function tutorialUrl(id: string | null): string {
-  return `${SITE_URL}${pagePath(id)}`;
-}
-
-const SECTION: SiteSection = {
-  name: 'PlasmidPop tutorials',
-  indexPath: 'tutorials/',
-  indexLabel: 'All tutorials',
-  footer: (home, fromDir) =>
-    `Step-by-step exercises for <a href="${home}">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser. The sample files are synthetic. Reference: the <a href="${escapeHtml(relative(fromDir, 'guide/'))}">user guide</a>.`,
+const SECTIONS: Record<HelpLocale, SiteSection> = {
+  en: {
+    name: 'PlasmidPop tutorials',
+    indexPath: 'tutorials/',
+    indexLabel: 'All tutorials',
+    footer: (home, fromDir) =>
+      `Step-by-step exercises for <a href="${home}">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser. The sample files are synthetic. Reference: the <a href="${escapeHtml(relative(fromDir, 'guide/'))}">user guide</a>.`,
+  },
+  'zh-CN': {
+    name: 'PlasmidPop 教程',
+    indexPath: helpPath('tutorials', null, 'zh-CN'),
+    indexLabel: '教程目录',
+    footer: (home, fromDir) =>
+      `使用示例文件熟悉 <a href="${home}">PlasmidPop</a> 的操作。各功能的详细说明见<a href="${escapeHtml(relative(fromDir, helpPath('guide', null, 'zh-CN')))}">用户指南</a>。`,
+  },
 };
 
 /**
@@ -91,24 +96,25 @@ const SECTION: SiteSection = {
  * tutorial (`ligation.md`, `README.md` for the index), a sample file
  * (`files/GG-gene.gb`) or a guide page (`../guide/12-cloning.md#the-bench`).
  */
-function tutorialContext(fromDir: string): LinkContext {
+function tutorialContext(fromDir: string, locale: HelpLocale): LinkContext {
   return {
+    locale,
     fromDir,
     resolve: (href) => {
       const at = href.indexOf('#');
       const path = at < 0 ? href : href.slice(0, at);
       const hash = at < 0 ? '' : href.slice(at);
-      const guide = /^\.\.\/guide\/([\w-]+\.md)$/.exec(path);
+      const guide = /^(?:\.\.\/guide\/|\.\.\/\.\.\/guide\/zh-CN\/)([\w-]+\.md)$/.exec(path);
       if (guide !== null) {
         const id = guideLinkTarget(guide[1] ?? '');
         if (id === null) return null;
-        return id === 'README' ? `guide/${hash}` : `guide/${guideSlug(id)}/${hash}`;
+        return helpPath('guide', id, locale) + hash;
       }
-      const file = /^files\/([\w.-]+)$/.exec(path);
+      const file = /^(?:\.\.\/)?files\/([\w.-]+)$/.exec(path);
       if (file !== null) return `tutorials/files/${file[1] ?? ''}`;
       const page = guideLinkTarget(path);
       if (page === null) return null;
-      return (page === 'README' ? pagePath(null) : pagePath(page)) + hash;
+      return helpPath('tutorials', page, locale) + hash;
     },
   };
 }
@@ -126,7 +132,13 @@ export function generateTutorialFiles(
   index: SourcePage,
   pages: readonly SourcePage[],
   samples: readonly SampleFile[],
+  locale: HelpLocale = 'en',
 ): StaticFile[] {
+  const section = SECTIONS[locale];
+  const pagePath = (id: string | null) => helpPath('tutorials', id, locale);
+  const alternate = (id: string | null) =>
+    helpPath('tutorials', id, locale === 'en' ? 'zh-CN' : 'en');
+  const zh = locale === 'zh-CN';
   const parsed = pages.map((p) => {
     const blocks = parseMarkdown(p.markdown);
     return { ...p, blocks, title: titleOf(p, blocks) };
@@ -136,14 +148,16 @@ export function generateTutorialFiles(
 
   const files: StaticFile[] = [
     {
-      path: 'tutorials/index.html',
+      path: pagePath(null) + 'index.html',
       content: document({
-        section: SECTION,
-        title: `${indexTitle}: cloning and analysis, step by step`,
+        section,
+        locale,
+        alternatePath: alternate(null),
+        title: zh ? indexTitle : `${indexTitle}: cloning and analysis, step by step`,
         description: describe(indexBlocks, indexTitle),
-        canonical: tutorialUrl(null),
-        fromDir: 'tutorials/',
-        body: indexBlocks.map((b) => block(b, tutorialContext('tutorials/'))).join('\n'),
+        canonical: tutorialUrl(null, locale),
+        fromDir: pagePath(null),
+        body: indexBlocks.map((b) => block(b, tutorialContext(pagePath(null), locale))).join('\n'),
         pager: '',
       }),
     },
@@ -153,22 +167,26 @@ export function generateTutorialFiles(
     const prev = parsed[i - 1];
     const next = parsed[i + 1];
     // The name before the first colon: the full title is a sentence, too long for a pager.
-    const short = (title: string): string => escapeHtml(title.split(':')[0] ?? title);
+    const short = (title: string): string => escapeHtml(title.split(/[:：]/)[0] ?? title);
+    const nextLabel = zh ? '下一篇 &rarr;' : 'Next &rarr;';
+    const prevLabel = zh ? '&larr; 上一篇' : '&larr; Previous';
     const link = (t: typeof prev, dir_: 'Previous' | 'Next'): string =>
       t === undefined
         ? '<span></span>'
-        : `<a class="pager__${dir_ === 'Next' ? 'next' : 'prev'}" href="${escapeHtml(relative(dir, pagePath(t.id)))}"><span class="pager__dir">${dir_ === 'Next' ? 'Next &rarr;' : '&larr; Previous'}</span>${short(t.title)}</a>`;
-    const up = `<a href="${escapeHtml(relative(dir, pagePath(null)))}">All tutorials</a>`;
-    const pager = `<nav class="pager" aria-label="Tutorials">${link(prev, 'Previous')}${up}${link(next, 'Next')}</nav>`;
+        : `<a class="pager__${dir_ === 'Next' ? 'next' : 'prev'}" href="${escapeHtml(relative(dir, pagePath(t.id)))}"><span class="pager__dir">${dir_ === 'Next' ? nextLabel : prevLabel}</span>${short(t.title)}</a>`;
+    const up = `<a href="${escapeHtml(relative(dir, pagePath(null)))}">${section.indexLabel}</a>`;
+    const pager = `<nav class="pager" aria-label="${zh ? '教程' : 'Tutorials'}">${link(prev, 'Previous')}${up}${link(next, 'Next')}</nav>`;
     files.push({
       path: `${dir}index.html`,
       content: document({
-        section: SECTION,
-        title: `${p.title} | PlasmidPop tutorials`,
+        section,
+        locale,
+        alternatePath: alternate(p.id),
+        title: `${p.title} | ${section.name}`,
         description: describe(p.blocks, p.title),
-        canonical: tutorialUrl(p.id),
+        canonical: tutorialUrl(p.id, locale),
         fromDir: dir,
-        body: p.blocks.map((b) => block(b, tutorialContext(dir))).join('\n'),
+        body: p.blocks.map((b) => block(b, tutorialContext(dir, locale))).join('\n'),
         pager,
       }),
     });
@@ -178,6 +196,9 @@ export function generateTutorialFiles(
 }
 
 /** The sitemap's tutorial urls: the index, then every page. */
-export function tutorialUrls(pages: readonly SourcePage[]): string[] {
-  return [tutorialUrl(null), ...pages.map((p) => tutorialUrl(p.id))];
+export function tutorialUrls(
+  pages: readonly Pick<SourcePage, 'id'>[],
+  locale: HelpLocale = 'en',
+): string[] {
+  return [tutorialUrl(null, locale), ...pages.map((p) => tutorialUrl(p.id, locale))];
 }

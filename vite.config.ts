@@ -10,6 +10,7 @@ import {
   generateGuideFiles,
   generateSearchFiles,
   generateSitemap,
+  guideUrl,
   matchStaticRequest,
   type SourcePage,
   type StaticFile,
@@ -21,6 +22,7 @@ import {
   tutorialUrls,
   type SampleFile,
 } from './src/app/help/staticTutorials.ts';
+import type { HelpLocale } from './src/app/help/helpPaths.ts';
 import { PROTOCOL_STYLE } from './src/core/cloning/protocolStyle.ts';
 import { matomoOrigin, withCsp } from './src/pwa/csp.ts';
 import { FILE_HANDLER_ACCEPT, SHARE_TARGET_ACCEPT } from './src/pwa/manifestAccept.ts';
@@ -43,9 +45,9 @@ const root = fileURLToPath(new URL('.', import.meta.url));
  * page is read, so the dev server shows an edited data file on the next
  * request; the app's own copy is `__VALIDATION_TABLES__` below.
  */
-const validationTables = (markdown: string): string =>
+const validationTables = (markdown: string, locale: HelpLocale): string =>
   markdown.includes('<!-- validation-tables -->')
-    ? fillValidationMarker(markdown, validationMarkdown(root))
+    ? fillValidationMarker(markdown, validationMarkdown(root, locale))
     : markdown;
 
 /**
@@ -100,44 +102,60 @@ const ISOLATED_TESTS = ALL_TESTS.filter((f) => {
  */
 function staticGuide(): Plugin {
   const dir = new URL('./docs/guide/', import.meta.url);
-  const readPages = (): SourcePage[] =>
+  const tdir = new URL('./docs/tutorials/', import.meta.url);
+  const locales: HelpLocale[] = ['en', 'zh-CN'];
+  const guideIds = () =>
     readdirSync(dir)
       .filter((f) => /^\d+-.*\.md$/.test(f))
       .sort()
-      .map((f) => ({
-        id: f.replace(/\.md$/, ''),
-        markdown: validationTables(readFileSync(new URL(f, dir), 'utf8')),
-      }));
-  const tdir = new URL('./docs/tutorials/', import.meta.url);
-  const readTutorial = (id: string): SourcePage => ({
+      .map((f) => f.slice(0, -3));
+  const readPage = (base: URL, id: string, locale: HelpLocale): SourcePage => ({
     id,
-    markdown: readFileSync(new URL(`${id}.md`, tdir), 'utf8'),
+    markdown: readFileSync(new URL(`${locale === 'en' ? '' : locale + '/'}${id}.md`, base), 'utf8'),
   });
-  const readTutorials = (): StaticFile[] => {
-    const pages = TUTORIAL_ORDER.map(readTutorial);
-    const samples: SampleFile[] = readdirSync(new URL('files/', tdir))
-      .filter((f) => SAMPLE_FILE.test(f))
-      .sort()
-      .map((name) => ({ name, content: readFileSync(new URL(`files/${name}`, tdir), 'utf8') }));
-    return generateTutorialFiles(readTutorial('README'), pages, samples);
+  const readTutorials = (locale: HelpLocale): StaticFile[] => {
+    const pages = TUTORIAL_ORDER.map((id) => readPage(tdir, id, locale));
+    // Both translations link to the same published downloads.
+    const samples: SampleFile[] =
+      locale === 'en'
+        ? readdirSync(new URL('files/', tdir))
+            .filter((f) => SAMPLE_FILE.test(f))
+            .sort()
+            .map((name) => ({
+              name,
+              content: readFileSync(new URL(`files/${name}`, tdir), 'utf8'),
+            }))
+        : [];
+    return generateTutorialFiles(readPage(tdir, 'README', locale), pages, samples, locale);
   };
-  // The ranking code the dialog uses, as the browser can run it. Read on
-  // every call, so a dev-server edit shows up like the pages do.
-  const guideFiles = async (): Promise<StaticFile[]> => {
-    const pages = readPages();
+  const guideFiles = async (locale: HelpLocale): Promise<StaticFile[]> => {
+    const pages = guideIds().map((id) => {
+      const p = readPage(dir, id, locale);
+      return { ...p, markdown: validationTables(p.markdown, locale) };
+    });
     const core = await transformWithOxc(
       readFileSync(new URL('./src/app/help/guideSearch.ts', import.meta.url), 'utf8'),
       'guideSearch.ts',
     );
-    return [...generateGuideFiles(pages), ...generateSearchFiles(pages, core.code)];
+    return [...generateGuideFiles(pages, locale), ...generateSearchFiles(pages, core.code, locale)];
   };
-  const sitemap = (): string =>
-    generateSitemap(readPages(), tutorialUrls(TUTORIAL_ORDER.map(readTutorial)));
+  const sitemap = (): string => {
+    const guides = guideIds().map((id) => ({ id }));
+    const tutorials = TUTORIAL_ORDER.map((id) => ({ id }));
+    return generateSitemap(guides, [
+      ...tutorialUrls(tutorials),
+      guideUrl(null, 'zh-CN'),
+      ...guides.map(({ id }) => guideUrl(id, 'zh-CN')),
+      ...tutorialUrls(tutorials, 'zh-CN'),
+    ]);
+  };
   return {
     name: 'plasmidpop-static-guide',
     async generateBundle() {
-      for (const f of [...(await guideFiles()), ...readTutorials()])
-        this.emitFile({ type: 'asset', fileName: f.path, source: f.content });
+      for (const locale of locales) {
+        for (const f of [...(await guideFiles(locale)), ...readTutorials(locale)])
+          this.emitFile({ type: 'asset', fileName: f.path, source: f.content });
+      }
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
     },
     // Dev (#244): the same pages and sitemap, regenerated from docs/guide on
@@ -158,11 +176,14 @@ function staticGuide(): Plugin {
           return;
         }
         void (async () => {
+          const locale = hit.path.split('/')[1] === 'zh-CN' ? 'zh-CN' : 'en';
           const content =
             hit.path === 'sitemap.xml'
               ? sitemap()
-              : [...(await guideFiles()), ...readTutorials()].find((f) => f.path === hit.path)
-                  ?.content;
+              : (hit.path.startsWith('guide/')
+                  ? await guideFiles(locale)
+                  : readTutorials(locale)
+                ).find((f) => f.path === hit.path)?.content;
           if (content === undefined) {
             next();
             return;
@@ -223,6 +244,7 @@ export default defineConfig({
     // from the committed oracle data when the build starts. guide.ts puts them
     // where the page's marker line is.
     __VALIDATION_TABLES__: JSON.stringify(validationMarkdown(root)),
+    __VALIDATION_TABLES_ZH__: JSON.stringify(validationMarkdown(root, 'zh-CN')),
   },
   plugins: [
     react(),

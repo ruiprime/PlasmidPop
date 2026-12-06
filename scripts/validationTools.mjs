@@ -12,6 +12,7 @@
 // `docs/validation/mutation-summary.json`, and where that file records nothing
 // the page says "not yet recorded".
 import { readdirSync, readFileSync } from 'node:fs';
+import { renderChineseValidation } from './validationZh.mjs';
 import { join } from 'node:path';
 
 /**
@@ -395,9 +396,12 @@ export function readValidationInput(root) {
  * in place of the marker line of `docs/guide/18-validation.md`.
  * @param {string} root
  */
-export function validationMarkdown(root) {
+export function validationMarkdown(root, locale = 'en') {
   const input = readValidationInput(root);
-  return renderValidationMarkdown(buildValidation(input), input.registry.dataDir);
+  const data = buildValidation(input);
+  return locale === 'zh-CN'
+    ? renderChineseValidation(data)
+    : renderValidationMarkdown(data, input.registry.dataDir);
 }
 
 /** The line of the page that the generated Markdown replaces. */

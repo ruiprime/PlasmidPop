@@ -115,13 +115,12 @@ describe('the page’s ranking and the dialog’s', () => {
 });
 
 describe('the box, run in a page', () => {
-  function setup() {
+  function setup(index = packed, url = 'http://localhost/PlasmidPop/guide/search.js') {
     document.body.innerHTML = `<header><form class="search" role="search" hidden>
 <input type="search" placeholder="Search the guide">
 <ul class="search__results" hidden></ul></form></header><main><p id="outside">x</p></main>`;
-    const fetchMock = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(packed) }));
+    const fetchMock = vi.fn(() => Promise.resolve({ json: () => Promise.resolve(index) }));
     vi.stubGlobal('fetch', fetchMock);
-    const url = 'http://localhost/PlasmidPop/guide/search.js';
     // A module's `import.meta` and `export`s do not run in a function.
     const code = script
       .replace(/^export /gm, '')
@@ -150,6 +149,41 @@ describe('the box, run in a page', () => {
     expect(String((fetchMock.mock.calls as unknown[][])[0]?.[0])).toBe(
       'http://localhost/PlasmidPop/guide/search-index.json',
     );
+  });
+
+  it('searches a Chinese index and opens the matching Chinese heading', async () => {
+    const localized = generateSearchFiles(
+      [
+        {
+          id: '03-viewing',
+          markdown: '# 图谱\n\n## 旋转图谱 {#rotate}\n\n滚动鼠标滚轮可以旋转图谱。',
+        },
+      ],
+      core,
+      'zh-CN',
+    );
+    const data = localized.find((f) => f.path === 'guide/zh-CN/search-index.json');
+    expect(localized.some((f) => f.path === 'guide/zh-CN/search.js')).toBe(true);
+    const lang = document.documentElement.lang;
+    document.documentElement.lang = 'zh-CN';
+    try {
+      const base = 'http://localhost/PlasmidPop/guide/zh-CN/';
+      const { list, type, fetchMock } = setup(
+        JSON.parse(data?.content ?? 'null') as PackedIndex,
+        base + 'search.js',
+      );
+      await type('旋转');
+      expect(list.querySelector('a')?.href).toBe(base + 'viewing/#rotate');
+      expect(String((fetchMock.mock.calls as unknown[][])[0]?.[0])).toBe(
+        base + 'search-index.json',
+      );
+      await type('zzzzzz');
+      await vi.waitFor(() => {
+        expect(list.textContent).toBe('未找到匹配结果。');
+      });
+    } finally {
+      document.documentElement.lang = lang;
+    }
   });
 
   it('lists results as links to the page and heading, with the matches marked', async () => {
@@ -205,13 +239,18 @@ describe('the box, run in a page', () => {
   });
 
   it('opens the first result on Enter', async () => {
-    const { form, list, type } = setup();
+    const { form, input, list, type } = setup();
     await type('keyboard shortcuts');
     const first = list.querySelector('a');
     const click = vi.fn((e: Event) => {
       e.preventDefault();
     });
     first?.addEventListener('click', click);
+    // Accepting an IME candidate can submit the form on the same keypress.
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(click).not.toHaveBeenCalled();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(click).toHaveBeenCalledOnce();
   });

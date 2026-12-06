@@ -1,10 +1,13 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useTranslation } from 'react-i18next';
+import { setLanguagePreference } from '@/i18n';
+import { helpPath } from './helpPaths';
 import { analytics } from '../analytics';
 import { isTextTarget } from '../keys';
-import { GUIDE, guidePage } from './guide';
+import { CHINESE_GUIDE, GUIDE, guidePage, type GuidePage } from './guide';
 import { buildGuideIndex } from './guideIndex';
-import { type GuideIndex, SEARCH_PLACEHOLDER, type Snippet, search } from './guideSearch';
+import { type GuideIndex, type Snippet, search } from './guideSearch';
 import { Markdown } from './MarkdownView';
 import { StatsSwitch } from './StatsSwitch';
 
@@ -23,10 +26,20 @@ function splitAnchor(page: string | undefined): [string | undefined, string | nu
 
 // Built when the first query is typed (#409), not when the dialog opens, and
 // kept: the guide does not change while the app runs.
-let guideIndex: GuideIndex | null = null;
-function searchGuide(query: string) {
-  guideIndex ??= buildGuideIndex(GUIDE);
-  return search(guideIndex, query);
+const indexes = new Map<readonly GuidePage[], GuideIndex>();
+function searchGuide(pages: readonly GuidePage[], query: string) {
+  let index = indexes.get(pages);
+  if (!index) {
+    index = buildGuideIndex(pages);
+    indexes.set(pages, index);
+  }
+  return search(index, query);
+}
+
+function composing(event: KeyboardEvent): boolean {
+  // Safari can clear isComposing on the Enter key that accepts the last candidate.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- 229 identifies that IME event.
+  return event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
 }
 
 /** A snippet of a section's text, with the words that matched marked. */
@@ -48,17 +61,24 @@ function Highlighted({ snippet }: { readonly snippet: Snippet }) {
  * backdrop closes the dialog.
  */
 export function HelpDialog({ initialPage, onClose }: Props) {
+  const { t, i18n } = useTranslation('help');
+  const chinese = i18n.resolvedLanguage === 'zh-CN';
+  const locale = chinese ? 'zh-CN' : 'en';
+  const pages = chinese ? CHINESE_GUIDE : GUIDE;
   // `initialPage` may name a section too: `02-files#saving-in-firefox-and-safari`.
   const [initialId, initialAnchor] = splitAnchor(initialPage);
-  const [pageId, setPageId] = useState(initialId ?? GUIDE[0]?.id ?? '');
+  const [pageId, setPageId] = useState(initialId ?? pages[0]?.id ?? '');
   const dialogRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLOListElement>(null);
-  const page = guidePage(pageId) ?? GUIDE[0];
+  const page = guidePage(pageId, pages) ?? pages[0];
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
-  const results = useMemo(() => (searching ? searchGuide(query) : []), [query, searching]);
+  const results = useMemo(
+    () => (searching ? searchGuide(pages, query) : []),
+    [pages, query, searching],
+  );
   /** Counts the results opened, so opening the heading the page is already at still scrolls to it. */
   const [jumps, setJumps] = useState(0);
 
@@ -85,7 +105,7 @@ export function HelpDialog({ initialPage, onClose }: Props) {
     const heading = anchor === null ? null : article.querySelector(`#${CSS.escape(anchor)}`);
     if (heading instanceof HTMLElement) article.scrollTop = heading.offsetTop - article.offsetTop;
     else article.scrollTop = 0;
-  }, [pageId, anchor, jumps]);
+  }, [page, anchor, jumps]);
 
   // The result that was opened was the focus; the page is where it goes.
   useEffect(() => {
@@ -100,6 +120,7 @@ export function HelpDialog({ initialPage, onClose }: Props) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (composing(e)) return;
     if (e.key === 'Escape') {
       e.stopPropagation();
       if (query === '') onClose();
@@ -133,6 +154,7 @@ export function HelpDialog({ initialPage, onClose }: Props) {
       }}
     >
       <div
+        lang={locale}
         ref={dialogRef}
         className="help"
         role="dialog"
@@ -143,25 +165,35 @@ export function HelpDialog({ initialPage, onClose }: Props) {
       >
         <header className="help__header">
           <h1 id="help-title" className="help__title">
-            PlasmidPop guide
+            {t('title')}
           </h1>
-          <span className="help__version">Version {__APP_VERSION__}</span>
+          <span className="help__version">{t('version', { version: __APP_VERSION__ })}</span>
+          <button
+            type="button"
+            className="button button--quiet button--small"
+            lang={chinese ? 'en' : 'zh-CN'}
+            onClick={() => {
+              setLanguagePreference(chinese ? 'en' : 'zh-CN');
+            }}
+          >
+            {chinese ? 'English' : '简体中文'}
+          </button>
           {/* The standalone tutorials (#312): a page of the site, not of the dialog. */}
           <a
             className="button button--small button--primary help__tutorials"
-            href={`${import.meta.env.BASE_URL}tutorials/`}
+            href={import.meta.env.BASE_URL + helpPath('tutorials', null, locale)}
             target="_blank"
             rel="noopener"
           >
-            Tutorials
+            {t('tutorials')}
           </a>
           <button
             type="button"
             className="button button--quiet button--small"
-            aria-label="Close guide"
+            aria-label={t('closeGuide')}
             onClick={onClose}
           >
-            Close
+            {t('close')}
           </button>
         </header>
         <div className="help__body">
@@ -171,8 +203,8 @@ export function HelpDialog({ initialPage, onClose }: Props) {
                 ref={searchRef}
                 type="search"
                 className="help__search-input"
-                placeholder={SEARCH_PLACEHOLDER}
-                aria-label={SEARCH_PLACEHOLDER}
+                placeholder={t('search')}
+                aria-label={t('search')}
                 autoComplete="off"
                 spellCheck={false}
                 value={query}
@@ -180,6 +212,7 @@ export function HelpDialog({ initialPage, onClose }: Props) {
                   setQuery(e.target.value);
                 }}
                 onKeyDown={(e) => {
+                  if (composing(e)) return;
                   if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     resultButtons()[0]?.focus();
@@ -190,8 +223,8 @@ export function HelpDialog({ initialPage, onClose }: Props) {
                 }}
               />
             </div>
-            <nav className="help__nav" aria-label="Guide pages">
-              {GUIDE.map((p) => (
+            <nav className="help__nav" aria-label={t('pages')}>
+              {pages.map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -209,11 +242,11 @@ export function HelpDialog({ initialPage, onClose }: Props) {
             </nav>
           </div>
           {searching && (
-            <section className="help__page help__results" aria-label="Search results">
+            <section className="help__page help__results" aria-label={t('results')}>
               <p className="help__results-count" role="status">
                 {results.length === 0
-                  ? `No matches for “${query.trim()}”.`
-                  : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
+                  ? t('noMatches', { query: query.trim() })
+                  : t('resultsCount', { count: results.length })}
               </p>
               <ol
                 ref={resultsRef}
@@ -258,9 +291,9 @@ export function HelpDialog({ initialPage, onClose }: Props) {
             {page !== undefined && (
               <Markdown
                 markdown={page.markdown}
-                onNavigate={(id) => {
+                onNavigate={(id, section) => {
                   setPageId(id);
-                  setAnchor(null);
+                  setAnchor(section ?? null);
                 }}
                 onAnchor={setAnchor}
               />

@@ -28,6 +28,8 @@ page. They are also behind the **Tutorials** button at the top of this guide.
 
 ## Searching the guide
 
+The guide opens in the app’s current language. Choose **简体中文** or **English** in its header to read the same chapter in the other language. This also changes the app language. The **Tutorials** button opens tutorials in the language you are reading.
+
 The box at the top of this guide's page list searches every page. Type a word
 or two (`dam`, `golden gate`, `Ctrl+Shift+Z`, `BsaI`): the results name the
 page and the heading, with the sentence that matched, and a click or `Enter`

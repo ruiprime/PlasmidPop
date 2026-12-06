@@ -19,6 +19,7 @@
     "src/pwa/manifestAccept.ts",
     "src/core/cloning/protocolStyle.ts",
     "src/app/help/guideIndex.ts",
+    "src/app/help/helpPaths.ts",
     "src/app/help/guideSearch.ts",
     "src/app/help/staticGuide.ts",
     "src/app/help/staticTutorials.ts",

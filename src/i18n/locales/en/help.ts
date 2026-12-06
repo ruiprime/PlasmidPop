@@ -1,0 +1,18 @@
+export default {
+  title: 'PlasmidPop guide',
+  version: 'Version {{version}}',
+  tutorials: 'Tutorials',
+  close: 'Close',
+  closeGuide: 'Close guide',
+  search: 'Search the guide',
+  pages: 'Guide pages',
+  results: 'Search results',
+  resultsCount_one: '{{count}} result',
+  resultsCount_other: '{{count}} results',
+  noMatches: 'No matches for “{{query}}”.',
+  done: 'Done',
+  why: 'Why',
+  stats: 'Send anonymous usage statistics',
+  statsBlocked: 'Off: your browser sends a Do-Not-Track or Global Privacy Control signal.',
+  statsNote: 'No sequences or file names are ever sent. Takes effect at once.',
+};

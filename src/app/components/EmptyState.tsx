@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { analytics } from '../analytics';
 import { EXAMPLES } from '../examples';
+import { helpPath } from '../help/helpPaths';
 import { openGuide } from '../help/openGuide';
 import { openExample, openPastedText } from '../openFile';
 import { editorStore } from '../state/editorStore';
@@ -20,7 +21,7 @@ function isTextField(target: EventTarget | null): boolean {
 }
 
 export function EmptyState() {
-  const { t } = useTranslation('files');
+  const { t, i18n } = useTranslation('files');
   const example = EXAMPLES[0];
   const exampleLabel = example && t(`examples.${example.id}`, { defaultValue: example.label });
   // A touch screen has nothing to drag a file from, so the lead names no drop.
@@ -127,7 +128,10 @@ export function EmptyState() {
             {/* The standalone tutorials (#312): a page of the site, not of the app. */}
             <a
               className="button empty__start-button"
-              href={`${import.meta.env.BASE_URL}tutorials/`}
+              href={
+                import.meta.env.BASE_URL +
+                helpPath('tutorials', null, i18n.resolvedLanguage === 'zh-CN' ? 'zh-CN' : 'en')
+              }
               target="_blank"
               rel="noopener"
               onClick={() => {

@@ -47,7 +47,8 @@ export interface SearchResult {
 }
 
 /** A run of letters or digits; the combining marks stay with their letter. */
-const WORD = /[\p{L}\p{N}\p{M}]+/gu;
+const HAN = /^\p{Script=Han}/u;
+const WORD = /\p{Script=Han}+|(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}])+/gu;
 
 /** Lower case, with accents removed: `Éco` and `eco` are one word. */
 function fold(word: string): string {
@@ -87,6 +88,9 @@ const BODY_REPEATS = 3;
 const BODY_REPEAT_WEIGHT = 0.25;
 
 function wordMatches(token: string, word: string, prefix: boolean): boolean {
+  // Chinese prose has no spaces between words. Keep a phrase contiguous and match it
+  // wherever it occurs in a run of Han characters, including next to Latin tool names.
+  if (HAN.test(word)) return token.includes(word);
   return prefix ? token.startsWith(word) : token === word;
 }
 
@@ -99,7 +103,7 @@ function fieldScore(
   partial: number,
 ): number {
   if (tokens.includes(word)) return exact;
-  return prefix && tokens.some((t) => t.startsWith(word)) ? partial : 0;
+  return tokens.some((t) => wordMatches(t, word, prefix)) ? partial : 0;
 }
 
 function bodyScore(tokens: readonly string[], word: string, prefix: boolean): number {
@@ -107,7 +111,7 @@ function bodyScore(tokens: readonly string[], word: string, prefix: boolean): nu
   let partial = 0;
   for (const t of tokens) {
     if (t === word) exact++;
-    else if (prefix && t.startsWith(word)) partial++;
+    else if (wordMatches(t, word, prefix)) partial++;
   }
   if (exact > 0) return BODY_EXACT + Math.min(exact - 1, BODY_REPEATS) * BODY_REPEAT_WEIGHT;
   return partial > 0 ? BODY_PREFIX + Math.min(partial - 1, BODY_REPEATS) * BODY_REPEAT_WEIGHT : 0;
@@ -128,7 +132,22 @@ function isQueryWord(raw: string, words: readonly string[]): boolean {
 function marksIn(text: string, words: readonly string[]): [number, number][] {
   const marks: [number, number][] = [];
   for (const m of text.matchAll(WORD)) {
-    if (isQueryWord(m[0], words)) marks.push([m.index, m.index + m[0].length]);
+    if (!isQueryWord(m[0], words)) continue;
+    if (HAN.test(m[0])) {
+      const ranges: [number, number][] = [];
+      for (const word of words) {
+        let start = m[0].indexOf(word);
+        while (start !== -1) {
+          ranges.push([m.index + start, m.index + start + word.length]);
+          start = m[0].indexOf(word, start + word.length);
+        }
+      }
+      for (const range of ranges.sort((a, b) => a[0] - b[0])) {
+        const previous = marks.at(-1);
+        if (previous && previous[1] >= range[0]) previous[1] = Math.max(previous[1], range[1]);
+        else marks.push(range);
+      }
+    } else marks.push([m.index, m.index + m[0].length]);
   }
   return marks;
 }
@@ -149,7 +168,7 @@ function snippetOf(text: string, words: readonly string[]): Snippet {
   let end = Math.min(text.length, start + SNIPPET_LENGTH);
   if (end < text.length) {
     const space = text.lastIndexOf(' ', end);
-    if (space > start) end = space;
+    if (space > start && space >= (first?.[1] ?? 0)) end = space;
   }
   const lead = start > 0 ? '…' : '';
   const tail = end < text.length ? '…' : '';

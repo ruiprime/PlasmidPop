@@ -186,6 +186,7 @@ const INDEX = `<!doctype html>
 <header>
 <strong>PlasmidPop user guide</strong>
 <a href="./">All pages</a>
+<a lang="zh-CN" hreflang="zh-CN" href="./zh-CN/">简体中文</a>
 <a href="../">Open the app</a>
 <form class="search" role="search" hidden>
 <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false">
@@ -202,7 +203,7 @@ const INDEX = `<!doctype html>
 
 </main>
 <footer>
-<p>This is the same user guide that opens from the <strong>?</strong> button inside <a href="../">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser.</p>
+<p>Open this guide from the <strong>Help</strong> menu in <a href="../">PlasmidPop</a>, a free browser-based DNA sequence editor and plasmid viewer.</p>
 </footer>
 <script type="module" src="./search.js"></script>
 </body>
@@ -230,6 +231,7 @@ const ALPHA = `<!doctype html>
 <header>
 <strong>PlasmidPop user guide</strong>
 <a href="../">All pages</a>
+<a lang="zh-CN" hreflang="zh-CN" href="../zh-CN/alpha/">简体中文</a>
 <a href="../../">Open the app</a>
 <form class="search" role="search" hidden>
 <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false">
@@ -258,7 +260,7 @@ const ALPHA = `<!doctype html>
 <nav class="pager" aria-label="Guide pages"><span></span><a href="../beta/">02-beta &rarr;</a></nav>
 </main>
 <footer>
-<p>This is the same user guide that opens from the <strong>?</strong> button inside <a href="../../">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser.</p>
+<p>Open this guide from the <strong>Help</strong> menu in <a href="../../">PlasmidPop</a>, a free browser-based DNA sequence editor and plasmid viewer.</p>
 </footer>
 <script type="module" src="../search.js"></script>
 </body>
@@ -286,6 +288,7 @@ const BETA = `<!doctype html>
 <header>
 <strong>PlasmidPop user guide</strong>
 <a href="../">All pages</a>
+<a lang="zh-CN" hreflang="zh-CN" href="../zh-CN/beta/">简体中文</a>
 <a href="../../">Open the app</a>
 <form class="search" role="search" hidden>
 <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false">
@@ -298,7 +301,7 @@ const BETA = `<!doctype html>
 <nav class="pager" aria-label="Guide pages"><a href="../alpha/">&larr; Alpha one title</a><a href="../gamma/">Gamma &rarr;</a></nav>
 </main>
 <footer>
-<p>This is the same user guide that opens from the <strong>?</strong> button inside <a href="../../">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser.</p>
+<p>Open this guide from the <strong>Help</strong> menu in <a href="../../">PlasmidPop</a>, a free browser-based DNA sequence editor and plasmid viewer.</p>
 </footer>
 <script type="module" src="../search.js"></script>
 </body>
@@ -326,6 +329,7 @@ const GAMMA = `<!doctype html>
 <header>
 <strong>PlasmidPop user guide</strong>
 <a href="../">All pages</a>
+<a lang="zh-CN" hreflang="zh-CN" href="../zh-CN/gamma/">简体中文</a>
 <a href="../../">Open the app</a>
 <form class="search" role="search" hidden>
 <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false">
@@ -338,7 +342,7 @@ const GAMMA = `<!doctype html>
 <nav class="pager" aria-label="Guide pages"><a href="../beta/">&larr; 02-beta</a><span></span></nav>
 </main>
 <footer>
-<p>This is the same user guide that opens from the <strong>?</strong> button inside <a href="../../">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser.</p>
+<p>Open this guide from the <strong>Help</strong> menu in <a href="../../">PlasmidPop</a>, a free browser-based DNA sequence editor and plasmid viewer.</p>
 </footer>
 <script type="module" src="../search.js"></script>
 </body>

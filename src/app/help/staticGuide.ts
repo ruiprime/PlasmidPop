@@ -208,7 +208,8 @@ export function describe(blocks: readonly Block[], fallback: string): string {
         : fallback;
   if (text.length <= 160) return text;
   const cut = text.slice(0, 157);
-  return `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+  const space = cut.lastIndexOf(' ');
+  return `${space < 0 || /\p{Script=Han}$/u.test(cut) ? cut : cut.slice(0, space)}…`;
 }
 
 const STYLE = `
@@ -265,33 +266,41 @@ export interface SiteSection {
   readonly search?: boolean;
 }
 
-const GUIDE_SECTION: SiteSection = {
-  name: 'PlasmidPop user guide',
-  indexPath: 'guide/',
-  indexLabel: 'All pages',
-  search: true,
-  footer: (home) =>
-    `This is the same user guide that opens from the <strong>?</strong> button inside <a href="${home}">PlasmidPop</a>, a free DNA sequence editor and plasmid viewer that runs in your browser.`,
+const GUIDE_SECTIONS: Record<HelpLocale, SiteSection> = {
+  en: {
+    name: 'PlasmidPop user guide',
+    indexPath: 'guide/',
+    indexLabel: 'All pages',
+    search: true,
+    footer: (home) =>
+      `Open this guide from the <strong>Help</strong> menu in <a href="${home}">PlasmidPop</a>, a free browser-based DNA sequence editor and plasmid viewer.`,
+  },
+  'zh-CN': {
+    name: 'PlasmidPop 用户指南',
+    indexPath: helpPath('guide', null, 'zh-CN'),
+    indexLabel: '指南目录',
+    search: true,
+    footer: (home) => `你也可以从 <a href="${home}">PlasmidPop</a> 的「帮助」菜单打开本指南。`,
+  },
 };
-
-const SEARCH_SCRIPT = 'guide/search.js';
-const SEARCH_INDEX = 'guide/search-index.json';
 
 /**
  * The box is hidden until the script runs: the pages read without JavaScript,
  * and a box that does nothing is worse than none.
  */
-function searchBox(): string {
-  const label = escapeHtml(SEARCH_PLACEHOLDER);
+function searchBox(locale: HelpLocale): string {
+  const label = locale === 'zh-CN' ? '搜索指南' : escapeHtml(SEARCH_PLACEHOLDER);
   return `<form class="search" role="search" hidden>
 <input type="search" placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false">
-<ul class="search__results" aria-label="Search results" hidden></ul>
+<ul class="search__results" aria-label="${locale === 'zh-CN' ? '搜索结果' : 'Search results'}" hidden></ul>
 </form>
 `;
 }
 
 export function document(opts: {
   section?: SiteSection;
+  locale?: HelpLocale;
+  alternatePath?: string;
   /** A schema.org object written into the page as JSON-LD (#446). */
   jsonLd?: object;
   title: string;
@@ -303,10 +312,16 @@ export function document(opts: {
 }): string {
   const { title, description, canonical, fromDir } = opts;
   const home = escapeHtml(relative(fromDir, ''));
-  const section = opts.section ?? GUIDE_SECTION;
+  const locale = opts.locale ?? 'en';
+  const section = opts.section ?? GUIDE_SECTIONS[locale];
+  const alternateLocale = locale === 'en' ? 'zh-CN' : 'en';
+  const languageLink =
+    opts.alternatePath === undefined
+      ? ''
+      : `<a lang="${alternateLocale}" hreflang="${alternateLocale}" href="${escapeHtml(relative(fromDir, opts.alternatePath))}">${alternateLocale === 'en' ? 'English' : '简体中文'}</a>\n`;
   const index = escapeHtml(relative(fromDir, section.indexPath));
   return `<!doctype html>
-<html lang="en">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -326,8 +341,8 @@ ${opts.jsonLd === undefined ? '' : `<script type="application/ld+json">${JSON.st
 <header>
 <strong>${escapeHtml(section.name)}</strong>
 <a href="${index}">${escapeHtml(section.indexLabel)}</a>
-<a href="${home}">Open the app</a>
-${section.search === true ? searchBox() : ''}</header>
+${languageLink}<a href="${home}">${locale === 'zh-CN' ? '打开应用' : 'Open the app'}</a>
+${section.search === true ? searchBox(locale) : ''}</header>
 <main>
 ${opts.body}
 ${opts.pager}
@@ -335,13 +350,20 @@ ${opts.pager}
 <footer>
 <p>${section.footer(home, fromDir)}</p>
 </footer>
-${section.search === true ? `<script type="module" src="${escapeHtml(relative(fromDir, SEARCH_SCRIPT))}"></script>\n` : ''}</body>
+${section.search === true ? `<script type="module" src="${escapeHtml(relative(fromDir, section.indexPath + 'search.js'))}"></script>\n` : ''}</body>
 </html>
 `;
 }
 
 /** Every file the static guide adds to the site: one per page, plus the index. */
-export function generateGuideFiles(pages: readonly SourcePage[]): StaticFile[] {
+export function generateGuideFiles(
+  pages: readonly SourcePage[],
+  locale: HelpLocale = 'en',
+): StaticFile[] {
+  const pagePath = (id: string | null) => helpPath('guide', id, locale);
+  const alternate = (id: string | null) => helpPath('guide', id, locale === 'en' ? 'zh-CN' : 'en');
+  const section = GUIDE_SECTIONS[locale];
+  const indexPath = pagePath(null);
   const parsed = pages.map((p) => {
     const blocks = parseMarkdown(p.markdown);
     // Stryker disable next-line ConditionalExpression: only a heading has a `level`, so `kind === 'heading'` adds nothing to `level === 1` (the `level` half is tested)
@@ -359,14 +381,16 @@ export function generateGuideFiles(pages: readonly SourcePage[]): StaticFile[] {
         ? '<span></span>'
         : `<a href="${escapeHtml(relative(dir, pagePath(t.id)))}">${label}</a>`;
     // Stryker disable next-line StringLiteral: the label of a missing neighbour is not used (`link` writes an empty span instead)
-    const pager = `<nav class="pager" aria-label="Guide pages">${link(prev, `&larr; ${escapeHtml(prev?.title ?? '')}`)}${link(next, `${escapeHtml(next?.title ?? '')} &rarr;`)}</nav>`;
-    const body = p.blocks.map((b) => block(b, guideContext(dir))).join('\n');
+    const pager = `<nav class="pager" aria-label="${locale === 'zh-CN' ? '指南章节' : 'Guide pages'}">${link(prev, `&larr; ${escapeHtml(prev?.title ?? '')}`)}${link(next, `${escapeHtml(next?.title ?? '')} &rarr;`)}</nav>`;
+    const body = p.blocks.map((b) => block(b, guideContext(dir, locale))).join('\n');
     return {
       path: `${dir}index.html`,
       content: document({
-        title: `${p.title} | PlasmidPop user guide`,
+        locale,
+        alternatePath: alternate(p.id),
+        title: `${p.title} | ${section.name}`,
         description: describe(p.blocks, p.title),
-        canonical: guideUrl(p.id),
+        canonical: guideUrl(p.id, locale),
         fromDir: dir,
         body,
         pager,
@@ -378,18 +402,25 @@ export function generateGuideFiles(pages: readonly SourcePage[]): StaticFile[] {
   const list = parsed
     .map(
       (p) =>
-        `<li><a href="${escapeHtml(relative('guide/', pagePath(p.id)))}">${escapeHtml(p.title)}</a></li>`,
+        `<li><a href="${escapeHtml(relative(indexPath, pagePath(p.id)))}">${escapeHtml(p.title)}</a></li>`,
     )
     .join('\n');
   files.unshift({
-    path: 'guide/index.html',
+    path: indexPath + 'index.html',
     content: document({
-      title: 'PlasmidPop user guide: DNA sequence editor and plasmid viewer',
+      locale,
+      alternatePath: alternate(null),
+      title:
+        locale === 'zh-CN'
+          ? 'PlasmidPop 用户指南 · DNA 序列编辑与质粒图谱'
+          : 'PlasmidPop user guide: DNA sequence editor and plasmid viewer',
       description:
-        'The PlasmidPop user guide: opening and saving sequences, features, restriction enzymes, ORFs, primers, alignment, cloning, CRISPR guides and keyboard shortcuts.',
-      canonical: guideUrl(null),
-      fromDir: 'guide/',
-      body: `<h1>PlasmidPop user guide</h1>\n<ol>\n${list}\n</ol>`,
+        locale === 'zh-CN'
+          ? '了解如何打开和保存序列、查看质粒图谱、编辑元件、阅读酶切分析与模拟跑胶图，以及在应用中使用各工作区和快捷键。'
+          : 'The PlasmidPop user guide: opening and saving sequences, features, restriction enzymes, ORFs, primers, alignment, cloning, CRISPR guides and keyboard shortcuts.',
+      canonical: guideUrl(null, locale),
+      fromDir: indexPath,
+      body: `<h1>${section.name}</h1>\n<ol>\n${list}\n</ol>`,
       pager: '',
     }),
   });
@@ -408,6 +439,7 @@ if (form) {
   const input = form.querySelector('input');
   const list = form.querySelector('ul');
   const here = import.meta.url;
+  const chinese = document.documentElement.lang === 'zh-CN';
   const slug = (id) => id.replace(/^\\d+-/, '');
   let index = null;
   let loading = null;
@@ -455,14 +487,17 @@ if (form) {
     load().then(() => {
       if (input.value !== query) return;
       const results = search(index, query);
-      show(results, results.length === 0 ? 'No matches.' : '');
-    }, () => { show([], 'Search is not available.'); });
+      show(results, results.length === 0 ? (chinese ? '未找到匹配结果。' : 'No matches.') : '');
+    }, () => { show([], chinese ? '暂时无法搜索指南。' : 'Search is not available.'); });
   };
   const links = () => [...list.querySelectorAll('a')];
+  let composingKey = false;
   form.hidden = false;
   input.addEventListener('focus', () => { load().catch(() => {}); });
   input.addEventListener('input', run);
   input.addEventListener('keydown', (e) => {
+    composingKey = e.isComposing || e.keyCode === 229;
+    if (composingKey) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); links()[0]?.focus(); }
     else if (e.key === 'Escape') {
       if (input.value !== '') { input.value = ''; list.hidden = true; }
@@ -471,7 +506,7 @@ if (form) {
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    links()[0]?.click();
+    if (!composingKey) links()[0]?.click();
   });
   list.addEventListener('keydown', (e) => {
     const all = links();
@@ -495,19 +530,24 @@ if (form) {
  * (`guideSearch.ts` with its types stripped), which the build produces so
  * this file stays pure; the script is that code followed by the box's own.
  */
-export function generateSearchFiles(pages: readonly SourcePage[], core: string): StaticFile[] {
+export function generateSearchFiles(
+  pages: readonly SourcePage[],
+  core: string,
+  locale: HelpLocale = 'en',
+): StaticFile[] {
+  const dir = helpPath('guide', null, locale);
   return [
     {
-      path: SEARCH_INDEX,
+      path: dir + 'search-index.json',
       content: JSON.stringify(pack(guideSections(pages))),
     },
-    { path: SEARCH_SCRIPT, content: `${core}\n${SEARCH_UI}\n` },
+    { path: dir + 'search.js', content: `${core}\n${SEARCH_UI}\n` },
   ];
 }
 
 /** sitemap.xml: the app and every guide page, from the same list, then `moreUrls` (the tutorials). */
 export function generateSitemap(
-  pages: readonly SourcePage[],
+  pages: readonly { id: string; markdown?: string }[],
   moreUrls: readonly string[] = [],
 ): string {
   const urls = [SITE_URL, guideUrl(null), ...pages.map((p) => guideUrl(p.id)), ...moreUrls];
@@ -538,12 +578,14 @@ export function matchStaticRequest(url: string, base: string): StaticRequest | n
   if (!pathname.startsWith(base)) return null;
   const rel = pathname.slice(base.length);
   if (rel === 'sitemap.xml') return { kind: 'file', path: 'sitemap.xml' };
-  if (rel === SEARCH_SCRIPT || rel === SEARCH_INDEX) return { kind: 'file', path: rel };
-  if (/^(?:guide|tutorials)\/([^/]+\/)?index\.html$/.test(rel)) return { kind: 'file', path: rel };
-  if (/^(?:guide|tutorials)\/([^/]+\/)?$/.test(rel))
+  if (/^guide\/(?:zh-CN\/)?search(?:\.js|-index\.json)$/.test(rel))
+    return { kind: 'file', path: rel };
+  if (/^(?:guide|tutorials)\/(?:zh-CN\/)?([^/]+\/)?index\.html$/.test(rel))
+    return { kind: 'file', path: rel };
+  if (/^(?:guide|tutorials)\/(?:zh-CN\/)?([^/]+\/)?$/.test(rel))
     return { kind: 'file', path: `${rel}index.html` };
   if (/^tutorials\/files\/[\w.-]+\.(?:gb|fasta)$/.test(rel)) return { kind: 'file', path: rel };
-  if (/^(?:guide|tutorials)$/.test(rel) || /^(?:guide|tutorials)\/[^/]+$/.test(rel))
+  if (/^(?:guide|tutorials)$/.test(rel) || /^(?:guide|tutorials)\/(?:zh-CN\/)?[^/]+$/.test(rel))
     // Stryker disable next-line EqualityOperator: `q` is never 0 here, since the path matched the base and `guide` before it
     return { kind: 'redirect', to: `${pathname}/${q < 0 ? '' : url.slice(q)}` };
   return null;

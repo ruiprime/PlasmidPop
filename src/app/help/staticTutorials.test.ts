@@ -273,3 +273,69 @@ describe('sitemap and dev server, with the tutorials', () => {
     expect(matchStaticRequest('/mytutorials/', '/')).toBeNull();
   });
 });
+
+describe('bilingual static help', () => {
+  it('publishes the same chapters in both languages, with working page, section and sample links', () => {
+    const readZh = (section: 'guide' | 'tutorials', id: string): SourcePage => ({
+      id,
+      markdown: readFileSync(new URL(`../${section}/zh-CN/${id}.md`, dir), 'utf8'),
+    });
+    const guides = generateGuideFiles(
+      GUIDE.map(({ id }) => readZh('guide', id)),
+      'zh-CN',
+    );
+    const tutorials = generateTutorialFiles(
+      readZh('tutorials', 'README'),
+      TUTORIAL_ORDER.map((id) => readZh('tutorials', id)),
+      [],
+      'zh-CN',
+    );
+    const localized = [...guides, ...tutorials];
+    const published = new Map([
+      ...byPath,
+      ...localized.map(({ path, content }) => [path, content] as const),
+    ]);
+    for (const { path, content } of localized) {
+      const english = path.replace('/zh-CN/', '/');
+      expect(content).toContain('<html lang="zh-CN">');
+      const other = (body: string, from: string, lang: string) => {
+        const href = new RegExp(`hreflang="${lang}" href="([^"]+)"`).exec(body)?.[1];
+        expect(href, from).toBeDefined();
+        return posix.join(posix.dirname(from), href ?? '', 'index.html');
+      };
+      expect(other(content, path, 'en')).toBe(english);
+      expect(other(published.get(english) ?? '', english, 'zh-CN')).toBe(path);
+      for (const match of content.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
+        const href = match[1] ?? '';
+        const url = new URL(href, 'https://local.test/' + path);
+        if (url.origin !== 'https://local.test' || url.pathname === '/') continue;
+        const targetPath = decodeURIComponent(url.pathname.slice(1).replace(/\/$/, '/index.html'));
+        const target = published.get(targetPath);
+        expect(target, `${path} → ${href}`).toBeDefined();
+        if (url.hash)
+          expect(target, `${path} → ${href}`).toContain(
+            `id="${decodeURIComponent(url.hash.slice(1))}"`,
+          );
+      }
+    }
+  });
+
+  it('serves localized chapters and the Chinese search files under a custom base', () => {
+    const base = '/viewer/';
+    for (const file of [
+      'guide/zh-CN/search.js',
+      'guide/zh-CN/search-index.json',
+      'tutorials/zh-CN/align/index.html',
+    ]) {
+      expect(matchStaticRequest(base + file, base)).toEqual({ kind: 'file', path: file });
+    }
+    expect(matchStaticRequest(base + 'guide/zh-CN/files?x=1', base)).toEqual({
+      kind: 'redirect',
+      to: base + 'guide/zh-CN/files/?x=1',
+    });
+    expect(matchStaticRequest(base + 'guide/zh-CN/files/', base)).toEqual({
+      kind: 'file',
+      path: 'guide/zh-CN/files/index.html',
+    });
+  });
+});

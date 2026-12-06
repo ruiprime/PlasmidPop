@@ -15,7 +15,12 @@ export type Inline =
   | { readonly kind: 'link'; readonly href: string; readonly children: readonly Inline[] };
 
 export type Block =
-  | { readonly kind: 'heading'; readonly level: 1 | 2 | 3; readonly anchor?: string; readonly children: readonly Inline[] }
+  | {
+      readonly kind: 'heading';
+      readonly level: 1 | 2 | 3;
+      readonly anchor?: string;
+      readonly children: readonly Inline[];
+    }
   | { readonly kind: 'paragraph'; readonly children: readonly Inline[] }
   | {
       readonly kind: 'list';
@@ -120,7 +125,12 @@ export function parseMarkdown(markdown: string): Block[] {
     if (heading !== null) {
       flushParagraph();
       const level = (heading[1] ?? '#').length as 1 | 2 | 3;
-      blocks.push({ kind: 'heading', level, ...(heading[3] && {anchor: heading[3]}), children: parseInline(heading[2] ?? '') });
+      blocks.push({
+        kind: 'heading',
+        level,
+        ...(heading[3] && { anchor: heading[3] }),
+        children: parseInline(heading[2] ?? ''),
+      });
       i++;
       continue;
     }

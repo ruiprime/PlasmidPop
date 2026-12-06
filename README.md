@@ -91,11 +91,10 @@ compares with SnapGene, ApE, Benchling and Serial Cloner:
   opens sequence files from the file manager. On a phone it opens as a
   reader.
 
-The **user guide** lives in [`docs/guide`](./docs/guide/README.md) and
-opens inside the app from **Help** in the menu bar.
-Start with [Getting started](./docs/guide/01-getting-started.md).
+Open **Help** in the menu bar or press `?` for the user guide. The guide follows the app language, and you can switch languages while reading a chapter.
+Read the [English guide](./docs/guide/README.md) or [简体中文指南](./docs/guide/zh-CN/README.md).
 Hands-on cloning and analysis exercises with sample files are the
-[tutorials](./docs/tutorials/README.md), also published at
+[English tutorials](./docs/tutorials/README.md) and [中文教程](./docs/tutorials/zh-CN/README.md), also published at
 [`/tutorials/`](https://booneandrewslab.github.io/PlasmidPop/tutorials/) on the site.
 
 ## Supported browsers

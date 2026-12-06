@@ -329,6 +329,15 @@ details.help__aside > summary {
     border-radius: 0;
   }
 
+  .help__header {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .help__side {
+    max-height: 36%;
+  }
+
   .help__body {
     flex-direction: column;
   }
@@ -340,7 +349,7 @@ details.help__aside > summary {
   }
 
   .help__nav {
-    flex: none;
+    min-height: 0;
     flex-direction: row;
     flex-wrap: wrap;
     gap: 2px;

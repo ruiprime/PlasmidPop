@@ -1,0 +1,17 @@
+export default {
+  title: 'PlasmidPop 使用指南',
+  version: '版本 {{version}}',
+  tutorials: '教程',
+  close: '关闭',
+  closeGuide: '关闭使用指南',
+  search: '搜索指南',
+  pages: '指南目录',
+  results: '搜索结果',
+  resultsCount_other: '{{count}} 条结果',
+  noMatches: '找不到与“{{query}}”匹配的内容。',
+  done: '已完成',
+  why: '查看原因',
+  stats: '发送匿名使用统计',
+  statsBlocked: '已关闭。浏览器启用了“请勿跟踪”或“全球隐私控制”。',
+  statsNote: '设置立即生效。统计信息不含序列或文件名。',
+};

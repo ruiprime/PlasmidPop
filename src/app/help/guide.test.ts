@@ -1,4 +1,4 @@
-import { GUIDE, guidePage } from './guide';
+import { CHINESE_GUIDE, GUIDE, guidePage } from './guide';
 import {
   guideLinkTarget,
   parseMarkdown,
@@ -6,6 +6,7 @@ import {
   type Block,
   type Inline,
 } from './markdown';
+import { guideSections } from './guideIndex';
 import { TUTORIAL_ORDER } from './staticTutorials';
 
 function links(inlines: readonly Inline[]): string[] {
@@ -81,4 +82,27 @@ describe('the user guide', () => {
     for (const keys of ['Ctrl+S', 'Ctrl+F', 'Ctrl+Z', 'Ctrl+C', 'Ctrl+V'])
       expect(all).toContain(keys);
   });
+});
+
+it('provides the same chapters and resolvable guide and tutorial links in Chinese', () => {
+  expect(CHINESE_GUIDE.map((page) => page.id)).toEqual(GUIDE.map((page) => page.id));
+  const anchors = new Set(guideSections(CHINESE_GUIDE).map((s) => s.page + '#' + s.anchor));
+  for (const link of [
+    '02-files#formats',
+    '02-files#downloading-in-firefox-and-safari',
+    '02-files#sharing-a-link',
+    '02-files#local-storage-and-recent-files',
+    '12-cloning#yeast-assembly',
+  ])
+    expect(anchors.has(link), link).toBe(true);
+  for (const page of CHINESE_GUIDE) {
+    expect(page.title).toMatch(/\p{Script=Han}/u);
+    expect(page.markdown).not.toContain('<!-- validation-tables -->');
+    for (const href of parseMarkdown(page.markdown).flatMap(blockLinks)) {
+      if (/^(https?:|#)/.test(href)) continue;
+      const target = guideLinkTarget(href);
+      if (target !== null) expect(guidePage(target, CHINESE_GUIDE), href).toBeDefined();
+      else expect([...TUTORIAL_ORDER, 'README'], href).toContain(tutorialLinkTarget(href));
+    }
+  }
 });

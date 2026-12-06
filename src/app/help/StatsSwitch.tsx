@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import { type Analytics, analytics as defaultAnalytics } from '../analytics';
@@ -14,6 +15,7 @@ interface Props {
  * and is not overridden here.
  */
 export function StatsSwitch({ tracker = defaultAnalytics }: Props) {
+  const { t } = useTranslation('help');
   const [optedOut, setOptedOut] = useState(tracker.isOptedOut);
   if (!tracker.available) return null;
   const blocked = tracker.blockedByBrowser;
@@ -31,13 +33,9 @@ export function StatsSwitch({ tracker = defaultAnalytics }: Props) {
             setOptedOut(next);
           }}
         />
-        Send anonymous usage statistics
+        {t('stats')}
       </label>
-      <span className="help__stats-note">
-        {blocked
-          ? 'Off: your browser sends a Do-Not-Track or Global Privacy Control signal.'
-          : 'No sequences or file names are ever sent. Takes effect at once.'}
-      </span>
+      <span className="help__stats-note">{blocked ? t('statsBlocked') : t('statsNote')}</span>
     </footer>
   );
 }

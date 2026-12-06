@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { setLanguagePreference } from '@/i18n';
 import pkg from '../../../package.json' with { type: 'json' };
 
-import { GUIDE } from './guide';
+import { CHINESE_GUIDE, GUIDE } from './guide';
 import { HelpButton } from './HelpButton';
 import { openGuide } from './openGuide';
 
@@ -323,4 +324,44 @@ describe('the guide’s search box', () => {
     expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Files and storage');
   });
+});
+
+it('switches the open chapter, search, and tutorials together between Chinese and English', () => {
+  render(<HelpButton />);
+  try {
+    act(() => {
+      openGuide('02-files#formats');
+    });
+    fireEvent.click(screen.getByRole('button', { name: '简体中文' }));
+    const dialog = screen.getByRole('dialog', { name: 'PlasmidPop 使用指南' });
+    expect(dialog).toHaveAttribute('lang', 'zh-CN');
+    const chapter = CHINESE_GUIDE.find((ch) => ch.id === '02-files');
+    expect(within(dialog).getByRole('heading', { level: 2 })).toHaveTextContent(
+      chapter?.title ?? '找不到该章节',
+    );
+    expect(dialog.querySelector('article #formats')).toHaveTextContent(/[\u4e00-\u9fff]/);
+    expect(within(dialog).getByRole('link', { name: '教程' })).toHaveAttribute(
+      'href',
+      import.meta.env.BASE_URL + 'tutorials/zh-CN/',
+    );
+    const input = within(dialog).getByRole('searchbox', { name: '搜索指南' });
+    fireEvent.change(input, { target: { value: '文件' } });
+    const results = within(dialog).getByRole('region', { name: '搜索结果' });
+    expect(results.querySelector('mark')).toHaveTextContent('文件');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/条结果/);
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(input).toHaveValue('文件');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'English' }));
+    expect(screen.getByRole('dialog')).toHaveAttribute('lang', 'en');
+    expect(screen.getByRole('heading', { name: 'Files and storage' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
+      'href',
+      import.meta.env.BASE_URL + 'tutorials/',
+    );
+  } finally {
+    act(() => {
+      setLanguagePreference('system');
+    });
+  }
 });

@@ -1,5 +1,7 @@
 # PlasmidPop user guide
 
+[简体中文指南](zh-CN/README.md)
+
 Open **Help** in the menu bar or press `?` to see the same pages inside the app.
 The search box above the page list searches all of them. They are
 also published as plain web pages, readable without JavaScript, at `/guide/` on

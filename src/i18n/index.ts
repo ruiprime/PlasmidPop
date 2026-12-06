@@ -1,6 +1,8 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import enHelp from './locales/en/help';
+import zhHelp from './locales/zh-CN/help';
 import enBench from './locales/en/bench';
 import zhBench from './locales/zh-CN/bench';
 import enCommon from './locales/en/common';
@@ -54,10 +56,24 @@ void i18n.use(initReactI18next).init({
   supportedLngs: ['en', 'zh-CN'],
   load: 'currentOnly',
   defaultNS: 'common',
-  ns: ['common', 'files', 'map', 'digest', 'bench'],
+  ns: ['common', 'files', 'map', 'digest', 'bench', 'help'],
   resources: {
-    en: { common: enCommon, files: enFiles, map: enMap, digest: enDigest, bench: enBench },
-    'zh-CN': { common: zhCommon, files: zhFiles, map: zhMap, digest: zhDigest, bench: zhBench },
+    en: {
+      common: enCommon,
+      files: enFiles,
+      map: enMap,
+      digest: enDigest,
+      bench: enBench,
+      help: enHelp,
+    },
+    'zh-CN': {
+      common: zhCommon,
+      files: zhFiles,
+      map: zhMap,
+      digest: zhDigest,
+      bench: zhBench,
+      help: zhHelp,
+    },
   },
   initAsync: false,
   interpolation: { escapeValue: false },

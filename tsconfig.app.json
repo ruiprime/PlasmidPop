@@ -17,6 +17,7 @@
     "src",
     "scripts/mutationTools.mjs",
     "scripts/timeoutRecheck.mjs",
-    "scripts/validationTools.mjs"
+    "scripts/validationTools.mjs",
+    "scripts/validationZh.mjs"
   ]
 }

@@ -261,3 +261,16 @@ describe('the real guide', () => {
     }
   });
 });
+
+it('finds Chinese phrases within unspaced text and highlights them beside Latin names', () => {
+  const index = createIndex([
+    section('files', '最近文件', '从文件菜单选择打开最近文件，查看GenBank记录。'),
+  ]);
+  const [result] = search(index, '最近文件 GenBank');
+  expect(result?.heading).toBe('最近文件');
+  expect(result?.snippet.marks.map(([a, b]) => result.snippet.text.slice(a, b))).toEqual([
+    '最近文件',
+    'GenBank',
+  ]);
+  expect(search(index, '件文')).toEqual([]);
+});
