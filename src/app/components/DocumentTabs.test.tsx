@@ -124,9 +124,9 @@ describe('the menu at the end of the strip', () => {
     expect(names()).toEqual(['a', 'b', 'c']);
   });
 
-  it('offers only the whole-strip actions while the file list is in front', () => {
+  it('offers only the whole-strip actions while the Bench is in front', () => {
     act(() => {
-      editorStore.showFiles();
+      editorStore.showBench();
     });
     render(<DocumentTabs />);
     fireEvent.click(screen.getByRole('button', { name: 'Close several tabs' }));

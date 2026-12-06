@@ -1,3 +1,6 @@
+import { methodMessage } from './methodMessage';
+import type { TFunction } from 'i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useMemo, useRef, useState } from 'react';
 import { pickerAccept } from '../pickerAccept';
 
@@ -79,14 +82,18 @@ function roleOf(
   return { kind: 'none', auto: true };
 }
 
-function describeRole(role: Role): string {
+function describeRole(
+  role: Role,
+  t: TFunction<'bench'>,
+  positionName: (name: string) => string,
+): string {
   switch (role.kind) {
     case 'position':
-      return role.position;
+      return positionName(role.position);
     case 'destination':
-      return 'Destination';
+      return t('dest');
     case 'none':
-      return role.auto ? 'none found' : 'left out';
+      return t(role.auto ? 'noPosition' : 'excluded');
   }
 }
 
@@ -100,39 +107,40 @@ function ProductRow({
   /** Assembles and opens the clone check on the circle (item 120). */
   readonly onCheck: (p: PlanProduct) => void;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   return (
     <li className="part">
       <span className="part__text">
         <span className="part__name">{product.name}</span>
         <span className="part__detail">
           {product.assembly === null
-            ? product.problem
-            : `${product.assembly.product.length.toLocaleString()} bp circle`}
+            ? methodMessage(t, product.problem ?? t('noAssembly'), product.result.problemMessage)
+            : t('circle', { size: product.assembly.product.length.toLocaleString() })}
         </span>
       </span>
       {product.assembly !== null && (
         <button
           type="button"
           className="button button--small"
-          aria-label={`Assemble ${product.name}`}
+          aria-label={t('assembleNamed', { name: product.name })}
           onClick={() => {
             onAssemble(product);
           }}
         >
-          Assemble
+          {t('assemble')}
         </button>
       )}
       {product.assembly !== null && (
         <button
           type="button"
           className="button button--small"
-          aria-label={`Check primers for ${product.name}`}
-          data-tip="Assemble, then design colony-PCR primers across each junction of the circle"
+          aria-label={t('checkNamed', { name: product.name })}
+          data-tip={t('checkTip')}
           onClick={() => {
             onCheck(product);
           }}
         >
-          Check primers…
+          {t('check')}
         </button>
       )}
     </li>
@@ -141,24 +149,26 @@ function ProductRow({
 
 /** Import of a standard from a text file, and removal of the ones imported. */
 function StandardImport({ custom }: { readonly custom: readonly OverhangStandard[] }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [added, setAdded] = useState<string | null>(null);
+  const [added, setAdded] = useState<OverhangStandard | null>(null);
   return (
     <details className="gg__left-out">
-      <summary>Import a standard</summary>
+      <summary>{t('importStandard')}</summary>
       <p className="panel__note panel__note--quiet">
-        A text or CSV file with one position per line: its name, then the overhang it starts with
-        and the overhang it ends with, like <code>Promoter,GGAG,TACT</code>. A first line{' '}
-        <code># Name, BsmBI</code> names the standard and the enzyme it is cut with. It is read in
-        your browser and kept there.
+        <Trans
+          ns="bench"
+          i18nKey="methods.standardHint"
+          components={{ row: <code />, header: <code /> }}
+        />
       </p>
       <input
         ref={input}
         type="file"
         className="visually-hidden"
         accept={pickerAccept('.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values')}
-        aria-label="Standard file"
+        aria-label={t('standardFile')}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
@@ -168,7 +178,7 @@ function StandardImport({ custom }: { readonly custom: readonly OverhangStandard
           persistence
             .importStandardFile(file)
             .then((s) => {
-              setAdded(`${s.name}: ${s.positions.length} positions.`);
+              setAdded(s);
               editorStore.updateBench('modular', { standard: s.id });
             })
             .catch((err: unknown) => {
@@ -177,24 +187,33 @@ function StandardImport({ custom }: { readonly custom: readonly OverhangStandard
         }}
       />
       <button type="button" className="button button--small" onClick={() => input.current?.click()}>
-        Choose file…
+        {t('chooseFile')}
       </button>
-      {error !== null && <p className="panel__note panel__note--error">{error}</p>}
-      {added !== null && <p className="panel__note">{added}</p>}
+      {error !== null && (
+        <details className="panel__note panel__note--error">
+          <summary>{t('standardError')}</summary>
+          {error}
+        </details>
+      )}
+      {added !== null && (
+        <p className="panel__note">
+          {t('added', { name: added.name, count: added.positions.length })}
+        </p>
+      )}
       {custom.length > 0 && (
-        <ul className="gg__parts" aria-label="Imported standards">
+        <ul className="gg__parts" aria-label={t('imported')}>
           {custom.map((s) => (
             <li key={s.id} className="gg__part">
               <span className="gg__name">{s.name}</span>
               <button
                 type="button"
                 className="link"
-                aria-label={`Remove ${s.name}`}
+                aria-label={t('removeName', { name: s.name })}
                 onClick={() => {
                   void persistence.removeStandard(s.id);
                 }}
               >
-                remove
+                {t('remove')}
               </button>
             </li>
           ))}
@@ -211,6 +230,7 @@ function StandardImport({ custom }: { readonly custom: readonly OverhangStandard
  * each run as the Golden Gate it is.
  */
 export function ModularPanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const { documents, shelf, bench, enzymeSetInfo, fidelityTable, customStandards } =
     useEditorState();
   const settings = bench.modular;
@@ -325,14 +345,16 @@ export function ModularPanel() {
   };
 
   if (ingredients.length === 0 || standard === undefined) {
-    return (
-      <p className="panel__note">
-        Open the destination vector and the parts of the standard, or shelve them from a digest in
-        the Cloning tab, then choose the standard they were made for.
-      </p>
-    );
+    return <p className="panel__note">{t('modularEmpty')}</p>;
   }
 
+  const standardName = (s: OverhangStandard): string =>
+    s.bundled ? t(`standards.${s.id}`, { defaultValue: s.name }) : s.name;
+  const positionName = (name: string): string =>
+    standard.bundled ? t(`positionNames.${name}`, { defaultValue: name }) : name;
+  const destinationSlot = roles.some((r) => r.role.kind === 'destination') ? slots[0] : undefined;
+  const slotName = (slot: PlanSlot): string =>
+    slot === destinationSlot ? t('dest') : positionName(slot.label);
   const formed = plan?.products.filter((p) => p.assembly !== null) ?? [];
   const failed = plan?.products.filter((p) => p.assembly === null) ?? [];
   const firstFormed = formed[0]?.assembly ?? null;
@@ -344,7 +366,7 @@ export function ModularPanel() {
     <>
       <div className="panel__controls">
         <label className="panel__field panel__field--row">
-          <span>Standard</span>
+          <span>{t('standard')}</span>
           <select
             className="panel__select"
             value={standard.id}
@@ -354,16 +376,16 @@ export function ModularPanel() {
           >
             {standards.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {standardName(s)}
               </option>
             ))}
           </select>
         </label>
         <label className="panel__field panel__field--row">
-          <span>Enzyme</span>
+          <span>{t('enzyme')}</span>
           <select
             className="panel__select"
-            aria-label="Enzyme"
+            aria-label={t('enzyme')}
             value={enzymeName}
             onChange={(e) => {
               editorStore.updateBench('modular', { enzyme: e.target.value });
@@ -377,16 +399,16 @@ export function ModularPanel() {
           </select>
         </label>
         <label className="panel__field panel__field--row">
-          <span>and</span>
+          <span>{t('and')}</span>
           <select
             className="panel__select"
-            aria-label="Second enzyme"
+            aria-label={t('second')}
             value={settings.secondEnzyme}
             onChange={(e) => {
               editorStore.updateBench('modular', { secondEnzyme: e.target.value });
             }}
           >
-            <option value="">no other</option>
+            <option value="">{t('noOther')}</option>
             {goldenGateEnzymes()
               .filter((e) => e.name !== enzymeName)
               .map((e) => (
@@ -406,75 +428,86 @@ export function ModularPanel() {
         ingredients={ingredients}
         excluded={excluded}
         onToggle={toggle}
-        label="Documents in the plan"
+        label={t('modularTube')}
       />
 
-      <h4 className="panel__subheading">Positions</h4>
-      <ul className="gg__parts" aria-label="Part positions">
+      <h4 className="panel__subheading">{t('positions')}</h4>
+      <ul className="gg__parts" aria-label={t('partPositions')}>
         {roles.map(({ ingredient, role }) => (
           <li key={ingredient.id} className="gg__part">
             <span className="gg__name">{ingredient.document.name}</span>
             <select
               className="panel__select"
-              aria-label={`Position of ${ingredient.document.name}`}
+              aria-label={t('positionOf', { name: ingredient.document.name })}
               value={settings.tags[ingredient.id] ?? ''}
               onChange={(e) => {
                 setTag(ingredient.id, e.target.value);
               }}
             >
               <option value="">
-                Detected: {describeRole(role.auto ? role : { kind: 'none', auto: true })}
+                {t('detected', {
+                  role: describeRole(
+                    role.auto ? role : { kind: 'none', auto: true },
+                    t,
+                    positionName,
+                  ),
+                })}
               </option>
-              <option value={DESTINATION_TAG}>Destination</option>
+              <option value={DESTINATION_TAG}>{t('dest')}</option>
               {standard.positions.map((p) => (
                 <option key={p.name} value={p.name}>
-                  {p.name} {p.left}-{p.right}
+                  {positionName(p.name)} {p.left}-{p.right}
                 </option>
               ))}
-              <option value={NO_POSITION_TAG}>Leave out</option>
+              <option value={NO_POSITION_TAG}>{t('leaveOut')}</option>
             </select>
           </li>
         ))}
       </ul>
       {unplaced.length > 0 && (
         <p className="panel__note panel__note--quiet">
-          Not placed: {unplaced.map((r) => r.ingredient.document.name).join(', ')}. Their ends match
-          no position of {standard.name} with {enzymeName}; set one by hand, or leave them out.
+          {t('notPlaced', {
+            names: unplaced.map((r) => r.ingredient.document.name).join(', '),
+            standard: standardName(standard),
+            enzyme: enzymeName,
+          })}
         </p>
       )}
 
       {slots.length === 0 || plan === null ? (
-        <p className="panel__note">Place at least a destination and one part.</p>
+        <p className="panel__note">{t('placeParts')}</p>
       ) : (
         <>
-          <ul className="gg__parts" aria-label="Plan slots">
+          <ul className="gg__parts" aria-label={t('slots')}>
             {slots.map((s) => (
               <li key={s.label} className="gg__part">
-                <span className="gg__name">{s.label}</span>
+                <span className="gg__name">{slotName(s)}</span>
                 <span className="gg__detail">
                   {s.left}-{s.right} · {s.parts.map((p) => p.document.name).join(', ')}
                 </span>
               </li>
             ))}
           </ul>
-          {plan.gaps.map((g) => (
-            <p key={g} className="panel__note panel__note--warn">
-              {g}
+          {plan.gapDetails.map(({ slot, side }) => (
+            <p key={`${slot.label}-${side}`} className="panel__note panel__note--warn">
+              {t(side === 'after' ? 'gapAfter' : 'gapBefore', {
+                name: slotName(slot),
+                end: side === 'after' ? slot.right : slot.left,
+              })}
             </p>
           ))}
           {plan.tooMany ? (
-            <p className="panel__error">
-              {plan.total.toLocaleString()} combinations is too many to run; untick parts to get
-              under 500.
-            </p>
+            <p className="panel__error">{t('tooMany', { total: plan.total.toLocaleString() })}</p>
           ) : (
             <>
-              <p className="panel__note" aria-label="Plan summary">
-                {plan.total === 1 ? '1 combination' : `${plan.total} combinations`}: {formed.length}{' '}
-                assemble
-                {failed.length > 0 ? `, ${failed.length} cannot form` : ''}.
+              <p className="panel__note" aria-label={t('summary')}>
+                {t('summaryCount', {
+                  count: plan.total,
+                  formed: formed.length,
+                  failed: failed.length > 0 ? t('failed', { count: failed.length }) : '',
+                })}
               </p>
-              <ol className="part-list" aria-label="Plan products">
+              <ol className="part-list" aria-label={t('products')}>
                 {rows.slice(0, SHOWN).map((p) => (
                   <ProductRow
                     key={p.parts.map((x) => x.id).join('|')}
@@ -488,7 +521,7 @@ export function ModularPanel() {
               </ol>
               {rows.length > SHOWN && (
                 <p className="panel__note panel__note--quiet">
-                  and {rows.length - SHOWN} more, not listed.
+                  {t('more', { count: rows.length - SHOWN })}
                 </p>
               )}
               {formed.length > 1 && (
@@ -499,20 +532,22 @@ export function ModularPanel() {
                     disabled={formed.length > ASSEMBLE_ALL_MAX}
                     data-tip={
                       formed.length > ASSEMBLE_ALL_MAX
-                        ? `Each product opens as a tab; up to ${ASSEMBLE_ALL_MAX} at once`
-                        : 'Open every product as a new document'
+                        ? t('assembleLimit', { max: ASSEMBLE_ALL_MAX })
+                        : t('assembleTip')
                     }
                     onClick={() => {
                       for (const p of formed) assemble(p);
                     }}
                   >
-                    Assemble all {formed.length}
+                    {t('assembleAll', { count: formed.length })}
                   </button>
                 </div>
               )}
               {firstFormed !== null && (
                 <>
-                  <AssemblyWarnings texts={firstFormed.warnings.map((w) => w.text)} />
+                  <AssemblyWarnings
+                    texts={firstFormed.warnings.map((w) => methodMessage(t, w.text, w.message))}
+                  />
                   <FidelityReport
                     overhangs={firstFormed.order.map((p) => p.fragment.left.overhang)}
                     table={fidelityTable}

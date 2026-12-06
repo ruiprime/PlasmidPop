@@ -16,7 +16,7 @@ the [source](https://github.com/BooneAndrewsLab/PlasmidPop) is on GitHub.
 The start page, the first thing you see with nothing open, has four buttons
 for getting going (**Open example**, **New sequence**, **From NCBI** and
 **Align several**), then a **New here?** row with a **Tutorials** button and
-a **User guide** button, so you do not have to find the **?** button first.
+a **User guide** button. **Help** in the menu bar opens the same guide.
 Below them, **Your data stays in your browser** opens a short note on where
 your documents are kept.
 
@@ -62,41 +62,37 @@ Any of these gets you a sequence on screen:
   extension does not matter much.
   (A file dropped on the [Align](11-align.md) box or the enzyme import is
   read there instead of opening a tab.)
-- **Open file** in the toolbar (or **File ▸ Open file…** once a document is
-  open) shows the usual file picker.
+- **File ▸ Open file…** shows the usual file picker.
 - **Paste** (`Ctrl+V`) a GenBank record, a FASTA record, bare bases or bare
   protein residues while nothing is open. A record opens as such; bare
   letters become a new untitled sequence, DNA or protein as they read.
-- **New** asks for the new sequence's **Name** and whether it is **Linear**,
+- **File ▸ New** asks for the new sequence's **Name** and whether it is **Linear**,
   **Circular** or a **Protein**, then opens it empty with the cursor placed,
   so you can type straight away. `Enter` takes "Untitled" and the topology you chose
   last; `Escape` opens nothing.
-- **From NCBI…** in the toolbar (or **File ▸ Open from NCBI…**) fetches a
+- **File ▸ Open from NCBI…** fetches a
   GenBank record by its accession number, such as `L09137`, or a protein's
   GenPept record, such as `NP_000509`; see
   [Opening a record from NCBI](02-files.md#opening-a-record-from-ncbi).
-- **Open example** loads pBR322 (4,361 bp, circular) to look around. It is
-  the filled button on the start screen, beside **New sequence**,
-  **From NCBI** and **Align several**.
+- **File ▸ Open example** loads pBR322 (4,361 bp, circular). The start
+  screen also offers **Open example**, beside **New sequence**, **From NCBI**
+  and **Align several**.
 
-Each document opens in its own tab under the toolbar, so several can be open
-at once; the **Files** tab is the start screen. Files opened earlier appear
-there under **Recent files** (the latest six; **Browse all files…** searches
-and sorts everything stored), where they can be reopened, renamed or removed,
-and a removal can be undone for a few seconds. What the program makes along
-the way (the products of cloning, PCR and the like) waits in a collapsed
-**Unkept** list instead, the products of one parent together on one line, and
-goes after 30 days unless you keep it. See [Files and storage](02-files.md).
+Each document opens in its own tab under the toolbar. To reopen a document,
+choose its name under **File ▸ Recent files**. The submenu shows the six
+most recently updated kept documents. Choose **Browse all files…** in the
+same submenu to search everything stored in this browser, rename a file or
+keep an unkept product. See [Files and storage](02-files.md).
 
 ## What is on the screen
 
-- **Toolbar** (top): the logo, the document name (click it to rename), its
-  length and topology, then the **File** menu, **Undo / Redo** (the curved arrows) with the
-  history list, the **Format** and **Edits** menus, the language selector
-  and the **?** button that opens this guide.
-- **Document tabs** (under the toolbar): **Files**, the
-  [**Bench**](12-cloning.md#the-bench), then one tab per open document, and
-  **+** for a new one. Tabs can be dragged into another order.
+- **Menu bar** (top). Open **File** for file commands, **Edit** for Undo,
+  Redo and the history list, **Format** for display settings, and **Edits**
+  to mark changes. **Language** switches the interface language and **Help**
+  opens this guide. Click the document name to rename it. Its length and
+  topology appear beside it.
+- **Document tabs** appear below the toolbar when a document is open. Drag
+  them to reorder them, or click **+** to start a new sequence. Open the [cloning workspace](12-cloning.md#the-bench) from **File ▸ Bench**.
 - **Edit bar** (under the tabs): Add feature, Delete selection (a bin icon),
   Reverse complement, Style, Case and Set origin here. After **Make linear**
   or **Make circular**, choose **Sequence**, **Map** or **Both**, toggle
@@ -155,7 +151,7 @@ That storage is per browser and per device. PlasmidPop never writes to a file
 on your disk: to get one, download it (`Ctrl+S`).
 Your sequences never leave your device (Open from NCBI sends NCBI an
 accession or a gene name, not a sequence); the public build only counts
-anonymous feature usage (see the usage statistics section of the files page).
+anonymous feature usage (see [Usage statistics](02-files.md#usage-statistics)).
 
 PlasmidPop can be installed as an app from the browser's address bar. Once
 installed it works offline, and `.gb`, `.fa` and `.dna` files can be opened

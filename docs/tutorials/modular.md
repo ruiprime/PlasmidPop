@@ -24,7 +24,7 @@ The destination is circular and the parts are linear. BsaI cuts the destination 
 
 2. Close every other tab.
 
-3. Click the **Bench** tab.
+3. Choose **File ▸ Bench**.
 
 4. At the top of the middle column, click **Modular**.
 

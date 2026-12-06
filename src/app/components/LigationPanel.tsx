@@ -1,16 +1,17 @@
 import { Fragment, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   type FragmentEnd,
   type WrongClone,
   assemblyJunctions,
-  describeEnd,
   ligate,
   ligationSeed,
   ligationWrongClones,
   recordLigation,
   wrongLanes,
 } from '@/core';
+import { describeMapEnd } from '@/view/mapText';
 
 import { analytics } from '../analytics';
 import {
@@ -39,22 +40,27 @@ function JunctionRow({
   readonly dephosphorylated: boolean;
   readonly closing: boolean;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'shelf.ligation' });
+  const { t: mapT } = useTranslation('map');
+  const left = describeMapEnd(from, mapT);
+  const right = describeMapEnd(to, mapT);
+  const ends = `${left} ↔ ${right}`;
   return (
     <li
       className={`junction${compatible ? ' junction--ok' : ' junction--bad'}`}
-      aria-label={`${closing ? 'Closing join' : 'Join'}: ${describeEnd(from)} to ${describeEnd(to)}, ${compatible ? 'compatible' : 'incompatible'}`}
+      aria-label={t('joinDescription', {
+        join: t(closing ? 'closingJoin' : 'join'),
+        from: left,
+        to: right,
+        status: t(compatible ? 'compatible' : 'incompatible'),
+      })}
     >
       <span className="junction__mark" aria-hidden="true">
         {compatible ? '✓' : '✕'}
       </span>
       <span className="junction__text">
-        {closing ? 'closes: ' : ''}
-        {describeEnd(from)} ↔ {describeEnd(to)}
-        {compatible
-          ? ''
-          : dephosphorylated
-            ? ' — both sides dephosphorylated, so neither strand joins'
-            : ' — ends do not match'}
+        {closing ? t('closingEnds', { ends }) : ends}
+        {!compatible && t(dephosphorylated ? 'dephosphorylated' : 'mismatch')}
       </span>
     </li>
   );
@@ -68,6 +74,7 @@ function JunctionRow({
  * the shelf also holds pieces meant for them.
  */
 export function LigationPanel() {
+  const { t, i18n } = useTranslation('bench', { keyPrefix: 'shelf' });
   const { shelf, bench } = useEditorState();
   const { circular, name } = bench.ligation;
   const excluded = useMemo(() => new Set(bench.ligation.excluded), [bench.ligation.excluded]);
@@ -111,12 +118,7 @@ export function LigationPanel() {
   );
 
   if (shelf.length === 0) {
-    return (
-      <p className="panel__note">
-        Put the vector and the insert on the shelf, from the Cloning tab's digest of one file or
-        several, then arrange them there.
-      </p>
-    );
+    return <p className="panel__note">{t('ligation.empty')}</p>;
   }
 
   const names = new Map(ingredients.map((i) => [i.id, i.document.name]));
@@ -190,25 +192,25 @@ export function LigationPanel() {
         ingredients={ingredients}
         excluded={excluded}
         onToggle={toggle}
-        label="Fragments in the ligation"
+        label={t('ligation.parts')}
       />
       {used.length === 0 ? (
-        <p className="panel__note">Every fragment is left out.</p>
+        <p className="panel__note">{t('ligation.noneSelected')}</p>
       ) : (
-        <ol className="part-list" aria-label="Ligation order">
+        <ol className="part-list" aria-label={t('ligation.order')}>
           {used.map((part, i) => {
             const join = junctions[i];
+            const partName = names.get(part.id) ?? part.fragment.source;
             return (
               <Fragment key={part.id}>
                 <li className="part">
                   <span className="part__index">{i + 1}</span>
                   <span className="part__text">
                     <span className="part__name">
-                      {names.get(part.id) ?? part.fragment.source}
-                      {part.flipped ? ' (flipped)' : ''}
+                      {part.flipped ? t('flippedName', { name: partName }) : partName}
                     </span>
                     <span className="part__detail">
-                      {part.fragment.sequence.length.toLocaleString()} bp
+                      {part.fragment.sequence.length.toLocaleString(i18n.language)} bp
                     </span>
                   </span>
                 </li>
@@ -224,7 +226,7 @@ export function LigationPanel() {
           className="panel__search"
           type="text"
           placeholder={defaultName}
-          aria-label="Name of the assembled document"
+          aria-label={t('ligation.productName')}
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -238,23 +240,19 @@ export function LigationPanel() {
               setCircular(e.target.checked);
             }}
           />
-          Circular product
+          {t('ligation.circular')}
         </label>
         <div className="panel__buttons">
           <button
             type="button"
             className="button button--primary button--small"
             disabled={!canAssemble}
-            data-tip={
-              canAssemble
-                ? 'Ligate the fragments into a new document'
-                : 'Every join must have matching ends, and a phosphate on at least one side'
-            }
+            data-tip={t(canAssemble ? 'ligation.assembleTip' : 'ligation.incompatibleTip')}
             onClick={() => {
               assemble();
             }}
           >
-            Assemble
+            {t('ligation.assemble')}
           </button>
         </div>
       </div>

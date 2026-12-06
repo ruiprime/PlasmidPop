@@ -10,25 +10,27 @@ const EDGE = 8;
  * and one too tall for the room below it scrolls: on a phone the File menu
  * ran past both and the browser scrolled the whole page to show it.
  */
-export function useMenu() {
+export function useMenu({ closeOnFocusOutside = false } = {}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent): void => {
+    const close = (e: MouseEvent | FocusEvent): void => {
       if (ref.current !== null && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', close);
+    if (closeOnFocusOutside) document.addEventListener('focusin', close);
     document.addEventListener('keydown', esc);
     return () => {
       document.removeEventListener('mousedown', close);
+      if (closeOnFocusOutside) document.removeEventListener('focusin', close);
       document.removeEventListener('keydown', esc);
     };
-  }, [open]);
+  }, [open, closeOnFocusOutside]);
 
   useLayoutEffect(() => {
     const list = open ? ref.current?.querySelector<HTMLElement>('.menu__list') : null;

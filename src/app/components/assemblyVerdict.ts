@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { type GibsonJoin, YEAST_GC, YEAST_OVERLAP, gcPercent } from '@/core';
 
 import { type JunctionVerdict } from './AssemblyOrder';
@@ -14,7 +15,9 @@ export const gibsonVerdict = (join: GibsonJoin): JunctionVerdict => {
   const weak = join.tm < WEAK_TM;
   return {
     weak,
-    detail: `Tm ${join.tm.toFixed(0)} °C${weak ? ` — under ${WEAK_TM} °C, so it may not anneal` : ''}`,
+    detail: weak
+      ? i18n.t('bench:assembly.weakTm', { tm: join.tm.toFixed(0), min: WEAK_TM })
+      : `Tm ${join.tm.toFixed(0)} °C`,
   };
 };
 

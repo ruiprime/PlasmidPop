@@ -1,0 +1,17 @@
+export default {
+  title: '{{name}} 的实验方案',
+  routeTitle: '{{name}} 的完整路线方案',
+  missingRecord: '此文档没有保存产物的构建记录。',
+  vector: '载体质量（ng）',
+  vectorLabel: '载体质量（ng）',
+  ratio: '插入片段与载体的比例',
+  ratioLabel: '插入片段与载体的比例',
+  default: '默认值',
+  concentration: '{{name}}（ng/µL）',
+  concentrationLabel: '{{name}} 的浓度',
+  preview: '实验方案预览',
+  routePreview: '完整路线方案预览',
+  reportLanguage: '预览和下载的实验方案正文均为英文。',
+  close: '关闭',
+  download: '下载 {{format}}',
+};

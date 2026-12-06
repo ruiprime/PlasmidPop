@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type SeqDocument } from '@/core';
 
 /**
@@ -7,6 +8,7 @@ import { type SeqDocument } from '@/core';
  * views; **Assemble** opens it for that.
  */
 export function ProductSummary({ product }: { readonly product: SeqDocument }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   const names = [
     ...new Set(
       product.features
@@ -17,11 +19,14 @@ export function ProductSummary({ product }: { readonly product: SeqDocument }) {
   ];
   const shown = names.slice(0, 6);
   return (
-    <p className="panel__note panel__note--quiet" aria-label="Product">
-      Product: {product.length.toLocaleString()} bp, {product.isCircular ? 'circular' : 'linear'}
+    <p className="panel__note panel__note--quiet" aria-label={t('product')}>
+      {t('summary', {
+        length: product.length,
+        topology: t(product.isCircular ? 'circularShape' : 'linearShape'),
+      })}
       {names.length === 0
-        ? ', no features'
-        : ` · ${shown.join(', ')}${names.length > shown.length ? `, +${names.length - shown.length} more` : ''}`}
+        ? t('noFeatures')
+        : ` · ${shown.join(', ')}${names.length > shown.length ? t('moreFeatures', { count: names.length - shown.length }) : ''}`}
     </p>
   );
 }

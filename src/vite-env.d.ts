@@ -8,6 +8,7 @@ declare const __BUILD_DATE__: string;
 
 /** The Validation page's generated tables, as guide Markdown (`define` in vite.config.ts, item 142). */
 declare const __VALIDATION_TABLES__: string;
+declare const __VALIDATION_TABLES_ZH__: string;
 
 interface ImportMetaEnv {
   /** Matomo instance URL; unset means usage statistics are off entirely. */

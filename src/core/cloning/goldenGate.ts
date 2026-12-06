@@ -1,3 +1,4 @@
+import type { CloningMessage } from './cloningMessage';
 import {
   type Enzyme,
   activeEnzymes,
@@ -65,6 +66,7 @@ export interface GoldenGateAssembly {
 export interface OverhangWarning {
   readonly overhangs: readonly string[];
   readonly text: string;
+  readonly message?: CloningMessage;
 }
 
 export interface GoldenGateResult {
@@ -76,6 +78,7 @@ export interface GoldenGateResult {
   readonly assembly: GoldenGateAssembly | null;
   /** What stopped it, in a sentence for the user; null when it worked. */
   readonly problem: string | null;
+  readonly problemMessage?: CloningMessage;
 }
 
 export interface GoldenGateOptions {
@@ -199,11 +202,12 @@ export function goldenGate(
     }
   }
 
-  const fail = (problem: string): GoldenGateResult => ({
+  const fail = (problem: string, problemMessage: CloningMessage): GoldenGateResult => ({
     usable,
     dropped,
     assembly: null,
     problem,
+    problemMessage,
   });
 
   const first = usable[0];
@@ -211,6 +215,10 @@ export function goldenGate(
   if (first === undefined || firstFrom === undefined) {
     return fail(
       `Nothing to assemble: no piece of the ${names} digest kept two sticky ends and lost its ${enzymes.length === 1 ? `${names} site` : 'sites'}.`,
+      {
+        key: 'emptyDigest',
+        values: { enzymes: names, site: enzymes.length === 1 ? `${names} site` : 'sites' },
+      },
     );
   }
 
@@ -235,6 +243,15 @@ export function goldenGate(
     if (only === undefined) {
       return fail(
         `No part starts with the overhang ${describeOverhang(current)} left by ${current.source}. ${usable.length - used.size} of ${usable.length} parts were never reached.`,
+        {
+          key: 'missingNext',
+          values: {
+            end: describeOverhang(current),
+            source: current.source,
+            remaining: usable.length - used.size,
+            total: usable.length,
+          },
+        },
       );
     }
     if (next.length > 1) {
@@ -243,6 +260,10 @@ export function goldenGate(
         parts === 1
           ? `The overhang ${describeOverhang(current)} lets the next part go in either way round, so the assembly is ambiguous.`
           : `The overhang ${describeOverhang(current)} fits ${parts} parts, so the assembly is ambiguous. Golden Gate needs each overhang to be unique.`,
+        {
+          key: parts === 1 ? 'ambiguousDirection' : 'ambiguousPartners',
+          values: { end: describeOverhang(current), parts },
+        },
       );
     }
     order.push({
@@ -257,6 +278,13 @@ export function goldenGate(
   if (last === undefined || !endsCompatible(last.right, first.left)) {
     return fail(
       `The parts do not close into a circle: ${last === undefined ? 'nothing' : describeOverhang(last)} does not meet ${describeEnd(first.left)} at the start.`,
+      {
+        key: 'openCircle',
+        values: {
+          end: last === undefined ? '∅' : describeOverhang(last),
+          start: describeEnd(first.left),
+        },
+      },
     );
   }
 
@@ -321,11 +349,13 @@ export function overhangWarnings(overhangs: readonly string[]): OverhangWarning[
     if (/[^ACGT]/.test(o)) {
       out.push({
         overhangs: [o],
+        message: { key: 'ambiguityCode', values: { end: o } },
         text: `${o} has an ambiguity code, so it pairs with every overhang it could stand for.`,
       });
     } else if (o.length > 0 && o === reverseComplement(o)) {
       out.push({
         overhangs: [o],
+        message: { key: 'palindromic', values: { end: o } },
         text: `${o} is its own reverse complement, so a part can join a copy of itself back to front.`,
       });
     }
@@ -341,6 +371,7 @@ export function overhangWarnings(overhangs: readonly string[]): OverhangWarning[
         // The same overhang twice, or a code that could be the other (#144).
         out.push({
           overhangs: [a, b],
+          message: { key: a === b ? 'duplicate' : 'ambiguousEnds', values: { a, b } },
           text:
             a === b
               ? `${a} stands at two junctions, so the parts at those junctions can swap.`
@@ -349,11 +380,16 @@ export function overhangWarnings(overhangs: readonly string[]): OverhangWarning[
       } else if (same === 1) {
         out.push({
           overhangs: [a, b],
+          message: { key: 'nearEnds', values: { a, b } },
           text: `${a} and ${b} differ at one base, so a ligase may join one in place of the other.`,
         });
       } else if (turned <= 1) {
         out.push({
           overhangs: [a, b],
+          message: {
+            key: turned === 0 ? 'reverseMatch' : 'reverseNear',
+            values: { a, b, reverse: reverseComplement(b) },
+          },
           text:
             turned === 0
               ? `${a} pairs with ${b} turned around, so the parts at those junctions can swap.`

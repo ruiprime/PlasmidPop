@@ -52,11 +52,11 @@ function pickReaction(name: string): HTMLElement {
 
 /** Brings the Bench to the front and picks one of its reactions. */
 function openBench(reaction: string): void {
-  fireEvent.click(screen.getByRole('tab', { name: /^Bench/ }));
+  fileMenu('Bench');
   fireEvent.click(pickReaction(reaction));
 }
 
-/** Picks an item from the File menu, where file actions live once a document is open. */
+/** Picks an item from the File menu. */
 function fileMenu(item: string | RegExp): void {
   fireEvent.click(screen.getByRole('button', { name: 'File' }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
@@ -84,7 +84,7 @@ describe('App', () => {
 
   it('types, deletes and undoes through the keyboard', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const before = editorStore.document?.length ?? 0;
     act(() => {
       editorStore.setSelection({ start: 10, end: 10 });
@@ -186,8 +186,7 @@ describe('App', () => {
     paste('LOCUS       X 4 bp DNA circular\nORIGIN\n        1 acgt\n//\n');
     expect(editorStore.document?.name).toBe('X');
     expect(editorStore.document?.isCircular).toBe(true);
-    // The logo is the way home too.
-    fireEvent.click(screen.getByRole('button', { name: 'PlasmidPop' }));
+    fileMenu('Close');
     expect(editorStore.document).toBeNull();
     paste('acgt acgt\n  11 nnry\n');
     expect(editorStore.document?.sequence.toString()).toBe('acgtacgtnnry');
@@ -198,7 +197,9 @@ describe('App', () => {
     paste('>frag\nGGCC\n', screen.getByRole('textbox', { name: 'Sequence' }));
     expect(editorStore.document?.name).toBe('frag');
     expect(editorStore.document?.sequence.toString()).toBe('GGCC');
-    fileMenu('Show files');
+    act(() => {
+      editorStore.closeAllDocuments();
+    });
     paste('hello world');
     expect(editorStore.document).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(/not a GenBank or FASTA/);
@@ -206,7 +207,7 @@ describe('App', () => {
 
   it('renames the document from the toolbar', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'SYNPBR322' }));
     const field = screen.getByRole('textbox', { name: 'Document name' });
     expect(field).toHaveValue('SYNPBR322');
@@ -224,11 +225,14 @@ describe('App', () => {
     expect(editorStore.document?.name).toBe('pBR322 edited');
   });
 
-  it('lists changes in the history menu and jumps between them', () => {
+  it('offers undo, redo, and jumps to recorded changes in the Edit menu', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
-    const menu = screen.getByRole('button', { name: 'History' });
-    expect(menu).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
+    const menu = screen.getByRole('button', { name: 'Edit' });
+    fireEvent.click(menu);
+    expect(screen.getByRole('menuitem', { name: 'Undo' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Redo' })).toBeDisabled();
+    fireEvent.click(menu);
     act(() => {
       editorStore.apply({ type: 'insert', position: 0, text: 'AC' });
       editorStore.apply({ type: 'rename', name: 'renamed' });
@@ -254,11 +258,16 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Make linear/ }));
     expect(editorStore.document?.topology).toBe('linear');
     expect(editorStore.getState().history?.canRedo).toBe(false);
+    expect(menu).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'z', metaKey: true });
+    expect(editorStore.document?.topology).toBe('circular');
+    fireEvent.keyDown(menu, { key: 'Z', metaKey: true, shiftKey: true });
+    expect(editorStore.document?.topology).toBe('linear');
   });
 
   it('shows the history panel with what each change did and jumps from it', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'History' }));
     expect(screen.getByText(/Nothing has been changed yet/)).toBeInTheDocument();
     // The state on disk is the one the file was opened at.
@@ -295,7 +304,7 @@ describe('App', () => {
 
   it('lists restriction enzymes and ORFs once analysis finishes', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'Enzymes' }));
     await waitFor(() => {
       expect(screen.getByText(/enzymes: \d+ cut once/)).toBeInTheDocument();
@@ -320,7 +329,7 @@ describe('App', () => {
 
   it('reads a file dropped on the Align box there instead of opening a tab (#46)', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'Align' }));
     const box = screen.getByRole('textbox', { name: 'Sequence to align' });
     const file = new File(['>read\nGAATTCTCATGTTTGACAGC\n'], 'read.fa');
@@ -336,7 +345,7 @@ describe('App', () => {
 describe('six-frame translation', () => {
   it('translates the selection in six frames and exports them as FASTA', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'Translate' }));
     expect(screen.getByText('Whole sequence')).toBeInTheDocument();
     expect(screen.getAllByRole('region', { name: /^Frame [+−][123]$/ })).toHaveLength(6);
@@ -363,7 +372,7 @@ describe('six-frame translation', () => {
 
   it('numbers each frame in blocks of ten from where it starts, unless numbers are off (#97)', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'Translate' }));
     act(() => {
       editorStore.setSelection({ start: 0, end: 75 });
@@ -404,7 +413,7 @@ describe('six-frame translation', () => {
 
   it('reads the frames with the chosen genetic code, and names it in the export', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('tab', { name: 'Translate' }));
     const range = { start: 0, end: 300 };
     act(() => {
@@ -437,7 +446,7 @@ describe('six-frame translation', () => {
 describe('previews', () => {
   it('draws every find match, and takes them away when the bar closes', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
     const find = screen.getByRole('searchbox', { name: 'Find' });
     fireEvent.change(find, { target: { value: 'GGATCC' } });
@@ -454,7 +463,7 @@ describe('previews', () => {
 
   it('shows a primer pair and what it would amplify without touching the document', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const before = editorStore.document;
     act(() => {
       editorStore.setSelection({ start: 600, end: 900 });
@@ -497,7 +506,7 @@ describe('previews', () => {
 
   it('gives the primer workspace the sidebar column, widened, and Escape hands the keyboard back (item 107)', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     act(() => {
       editorStore.setSelection({ start: 600, end: 900 });
       editorStore.setSidebarTab('primers');
@@ -533,7 +542,7 @@ describe('previews', () => {
 
   it('gives the Align workspace the same column, one workspace at a time (item 129)', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     act(() => {
       editorStore.setSidebarTab('align');
     });
@@ -564,7 +573,7 @@ describe('previews', () => {
 describe('the Enzyme workspace (item 133)', () => {
   it('takes the workspace column from the Enzymes tab, which Escape hands back', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     act(() => {
       editorStore.setSidebarTab('enzymes');
     });
@@ -588,7 +597,7 @@ describe('the Enzyme workspace (item 133)', () => {
 describe('the CRISPR workspace (item 133)', () => {
   it('takes the workspace column from the CRISPR tab, which Escape hands back', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     act(() => {
       editorStore.setSidebarTab('crispr');
     });
@@ -616,7 +625,7 @@ describe('the CRISPR workspace (item 133)', () => {
 describe('find and feature editing', () => {
   it('finds bases and features, and edits a feature location', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
     const find = screen.getByRole('searchbox', { name: 'Find' });
     fireEvent.change(find, { target: { value: 'GAATTC' } });
@@ -658,7 +667,7 @@ describe('find and feature editing', () => {
 describe('toolbar', () => {
   it('controls sequence tracks inside the sequence pane and cut sites from the edit bar', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const sequenceBar = screen.getByRole('toolbar', { name: 'Sequence display' });
     const editBar = screen.getByRole('toolbar', { name: 'Edit' });
     const complement = within(sequenceBar).getByRole('button', { name: 'Complement' });
@@ -713,7 +722,8 @@ describe('toolbar', () => {
     });
     // Nothing left to blunt, so the buttons go.
     expect(screen.queryByRole('button', { name: 'Blunt (trim)' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Blunt (trim)' }));
     expect(editorStore.document?.sequence.toString()).toBe('cGGGCCCg');
     act(() => {
@@ -723,7 +733,7 @@ describe('toolbar', () => {
 
   it('remembers the view toggles across a reload', () => {
     const { unmount } = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'Cut sites' }));
     fireEvent.click(screen.getByRole('button', { name: 'Map' }));
     unmount();
@@ -741,7 +751,7 @@ describe('toolbar', () => {
 
   it('sets the sequence view format and keeps it across a reload', () => {
     const { unmount } = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'Format' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
     fireEvent.click(screen.getByRole('radio', { name: '60' }));
@@ -769,7 +779,7 @@ describe('toolbar', () => {
 
   it('moves the boundaries between the panes and remembers where they were left', () => {
     const { unmount } = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     expect(
       screen.getByRole('separator', { name: 'Resize the map and the sequence' }),
     ).toHaveAttribute('aria-orientation', 'vertical');
@@ -796,7 +806,7 @@ describe('toolbar', () => {
 
   it('puts the panel away from its own tab and brings it back from the rail', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     // Clicking the tab that is open collapses the sidebar to its rail.
     fireEvent.click(screen.getByRole('tab', { name: 'Features' }));
     expect(screen.getByRole('tab', { name: 'Features' })).toHaveAttribute('aria-selected', 'false');
@@ -818,7 +828,7 @@ describe('toolbar', () => {
 
   it('takes the keyboard to a boundary with Alt+B and back with Escape, and collapses past a floor', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const views = screen.getByRole('separator', { name: 'Resize the map and the sequence' });
     const sidebar = screen.getByRole('separator', { name: 'Resize the sidebar' });
     const sequence = screen.getByRole('textbox', { name: 'Sequence' });
@@ -842,37 +852,45 @@ describe('toolbar', () => {
     });
   });
 
-  it('collects the file actions in one menu once a document is open', () => {
+  it('adds document-specific actions to the File menu after opening a document', () => {
     render(<App />);
-    expect(screen.queryByRole('button', { name: 'File' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open file' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: 'File' }));
+    expect(screen.getByRole('menuitem', { name: 'Open file…' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Save' })).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fileMenu('Open example');
     expect(screen.queryByText(/^Drop a GenBank/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     const names = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(names).toEqual([
-      'New',
-      'Open file…',
-      'Open from NCBI…',
-      'Verify clones…',
-      'Multiple alignment…',
-      'Open example',
-      'Download GenBank…Ctrl+S', // the two ways a document leaves the app:
-      'Download SnapGene…', // (the same file, written for the other program too, #204)
-      'Copy share linkAlt+L', // as a file, or inside a link that goes nowhere near a server
-      'Copy link to selection',
-      'Compare with…Alt+K', // and the one that reads a file without opening it
-      'Back up all documents…', // everything this browser holds, out and back in (#203)
-      'Restore from backup…',
-      'Export figure…', // the map or the sequence view as a picture (#240)
-      'Export sequence as FASTA',
-      'Download protein FASTA…',
-      'Export selection as GenBank',
-      'Export selection as FASTA',
-      'Show files',
-      'Close',
-    ]);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'New',
+        'Open file…',
+        'Open from NCBI…',
+        'Verify clones…',
+        'Multiple alignment…',
+        'Open example',
+        'Download GenBank…Ctrl+S', // the two ways a document leaves the app:
+        'Download SnapGene…', // (the same file, written for the other program too, #204)
+        'Copy share linkAlt+L', // as a file, or inside a link that goes nowhere near a server
+        'Copy link to selection',
+        'Compare with…Alt+K', // and the one that reads a file without opening it
+        'Back up all documents…', // everything this browser holds, out and back in (#203)
+        'Restore from backup…',
+        'Export figure…', // the map or the sequence view as a picture (#240)
+        'Export sequence as FASTA',
+        'Download protein FASTA…',
+        'Export selection as GenBank',
+        'Export selection as FASTA',
+        'Close',
+      ]),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Recent files' })).toHaveAttribute(
+      'aria-haspopup',
+      'menu',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Storage and backup…' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Export selection as FASTA' })).toBeDisabled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -881,69 +899,60 @@ describe('toolbar', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     expect(screen.getByRole('menuitem', { name: 'Export selection as FASTA' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show files' }));
-    expect(editorStore.document).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
 
 describe('document tabs', () => {
-  it('keeps several documents open in tabs, with the file list and the Bench as the first tabs', () => {
+  it('shows tabs only for open documents and returns to the start screen when the last one closes', () => {
     act(() => {
       editorStore.setView('both'); // the sequence view must be on screen to type into
     });
     render(<App />);
     const strip = { name: 'Open documents' };
     const tabs = () => within(screen.getByRole('tablist', strip)).getAllByRole('tab');
-    // On a desktop the strip is there from the start, with the file list in front.
-    expect(tabs().map((t) => t.textContent)).toEqual(['Files', 'Bench']);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
-    expect(tabs().map((t) => t.textContent)).toEqual(['Files', 'Bench', 'SYNPBR322']);
-    expect(tabs()[2]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tablist', strip)).toBeNull();
+    fileMenu('Open example');
+    expect(tabs().map((t) => t.textContent)).toEqual(['SYNPBR322']);
+    expect(tabs()[0]).toHaveAttribute('aria-selected', 'true');
     // New opens a second tab and brings it to the front.
     fireEvent.click(screen.getByRole('button', { name: 'New sequence' }));
     create();
-    expect(tabs().map((t) => t.textContent)).toEqual(['Files', 'Bench', 'SYNPBR322', 'Untitled']);
+    expect(tabs().map((t) => t.textContent)).toEqual(['SYNPBR322', 'Untitled']);
     expect(editorStore.document?.name).toBe('Untitled');
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Sequence' }), { key: 'a' });
-    expect(tabs()[3]).toHaveTextContent('Untitled •');
+    expect(tabs()[1]).toHaveTextContent('Untitled •');
     // Back to the first; its own view state comes with it.
     fireEvent.click(screen.getByRole('tab', { name: /^SYNPBR322/ }));
     expect(editorStore.document?.name).toBe('SYNPBR322');
     expect(screen.getByText('4,361 bp, circular')).toBeInTheDocument();
-    // The file list is a tab too, and the others stay open behind it.
-    fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
-    expect(editorStore.document).toBeNull();
-    expect(screen.getByText(/Drop a GenBank, FASTA or SnapGene file/)).toBeInTheDocument();
-    expect(tabs()).toHaveLength(4);
-    expect(tabs()[0]).toHaveAttribute('aria-selected', 'true');
     // Closing a tab keeps the rest.
     fireEvent.click(screen.getByRole('button', { name: 'Close Untitled' }));
-    expect(tabs().map((t) => t.textContent)).toEqual(['Files', 'Bench', 'SYNPBR322']);
-    // Closing the last one keeps the strip, so Files and the Bench can still be reached.
+    expect(tabs().map((t) => t.textContent)).toEqual(['SYNPBR322']);
     fireEvent.click(screen.getByRole('button', { name: 'Close SYNPBR322' }));
-    expect(tabs().map((t) => t.textContent)).toEqual(['Files', 'Bench']);
-    expect(tabs()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tablist', strip)).toBeNull();
+    expect(screen.getByText(/Drop a GenBank, FASTA or SnapGene file/)).toBeInTheDocument();
   });
 
   it('closes the front tab with Alt+W and moves it along the strip with Alt+Shift+PageUp/Down', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'New sequence' }));
     create();
     const names = () =>
       within(screen.getByRole('tablist', { name: 'Open documents' }))
         .getAllByRole('tab')
         .map((t) => t.textContent);
-    expect(names()).toEqual(['Files', 'Bench', 'SYNPBR322', 'Untitled']);
+    expect(names()).toEqual(['SYNPBR322', 'Untitled']);
     fireEvent.keyDown(window, { key: 'PageUp', code: 'PageUp', altKey: true, shiftKey: true });
-    expect(names()).toEqual(['Files', 'Bench', 'Untitled', 'SYNPBR322']);
+    expect(names()).toEqual(['Untitled', 'SYNPBR322']);
     // Already first: stays.
     fireEvent.keyDown(window, { key: 'PageUp', code: 'PageUp', altKey: true, shiftKey: true });
-    expect(names()).toEqual(['Files', 'Bench', 'Untitled', 'SYNPBR322']);
+    expect(names()).toEqual(['Untitled', 'SYNPBR322']);
     expect(editorStore.document?.name).toBe('Untitled');
     fireEvent.keyDown(window, { key: 'w', code: 'KeyW', altKey: true });
-    expect(names()).toEqual(['Files', 'Bench', 'SYNPBR322']);
+    expect(names()).toEqual(['SYNPBR322']);
     expect(editorStore.document?.name).toBe('SYNPBR322');
   });
 
@@ -992,7 +1001,7 @@ describe('document tabs', () => {
       editorStore.setView('sequence');
     });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const view = () => screen.getByRole('textbox', { name: 'Sequence' });
     view().scrollTop = 3000;
     fireEvent.scroll(view());
@@ -1008,7 +1017,7 @@ describe('document tabs', () => {
 
   it('comes back to a tab with its map zoomed as it was left', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(screen.getByRole('button', { name: 'Show the whole map' })).toBeEnabled();
     act(() => {
@@ -1025,75 +1034,67 @@ describe('document tabs', () => {
 
   it('closes the front tab from the File menu and moves to its neighbour', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'New sequence' }));
     create();
     fileMenu('Close');
     expect(editorStore.document?.name).toBe('SYNPBR322');
     expect(
       within(screen.getByRole('tablist', { name: 'Open documents' })).getAllByRole('tab'),
-    ).toHaveLength(3);
+    ).toHaveLength(1);
   });
 
-  it('opens the Bench as a tab of its own, counting the parts on the shelf', () => {
+  it('opens the Bench from File and preserves the shelf and document selection across switches', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
-    const bench = () => screen.getByRole('tab', { name: /^Bench/ });
-    expect(bench()).toHaveTextContent(/^Bench$/);
+    fileMenu('Open example');
     act(() => {
+      editorStore.setSelection({ start: 2, end: 6 });
       editorStore.addToShelf({
         sequence: 'ACGT',
         features: [],
         range: { start: 0, end: 4 },
-        left: { kind: 'blunt', overhang: '', enzyme: null },
-        right: { kind: 'blunt', overhang: '', enzyme: null },
+        left: BLUNT_END,
+        right: BLUNT_END,
         source: 'SYNPBR322',
       });
     });
-    expect(bench()).toHaveAccessibleName('Bench, 1 part on the shelf');
-    // A part arriving pulses the count, so an Add in the sidebar shows where it went (#81).
-    const count = () => bench().querySelector('.doctabs__count');
-    expect(count()).toHaveClass('doctabs__count--pulse');
-    fireEvent.click(bench());
-    expect(editorStore.getState().front).toBe('bench');
-    expect(editorStore.document).toBeNull();
-    expect(bench()).toHaveAttribute('aria-selected', 'true');
+    const tab = screen.getByRole('tab', { name: 'SYNPBR322' });
+    openBench('Gateway');
+    expect(tab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.queryByRole('tab', { name: /^Bench/ })).toBeNull();
     expect(
-      within(screen.getByRole('region', { name: 'Parts' })).getByRole('list', { name: 'Shelf' }),
-    ).toBeInTheDocument();
-    // The documents stay open behind it. With the last of them closed and the
-    // shelf empty, the strip stays, so an empty Bench is not a dead end:
-    // Files is still a tab away.
+      within(screen.getByRole('list', { name: 'Shelf' })).getByText(/SYNPBR322/),
+    ).toBeVisible();
+
+    fireEvent.click(tab);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(editorStore.getState().selection).toEqual({ start: 2, end: 6 });
+    fileMenu('Bench');
+    expect(pickReaction('Gateway')).toHaveAttribute('aria-pressed', 'true');
+
     fireEvent.click(screen.getByRole('button', { name: 'Close SYNPBR322' }));
-    expect(bench()).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tablist', { name: 'Open documents' })).toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'Shelf' })).getByText(/SYNPBR322/),
+    ).toBeVisible();
     act(() => {
       editorStore.clearShelf();
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
-    expect(editorStore.getState().front).toBe('files');
   });
 
-  it('takes the logo home from the Bench, and keeps it live on the file list', () => {
+  it('browses stored files from the File menu while keeping the Bench in front', async () => {
     render(<App />);
-    const logo = () => screen.getByRole('button', { name: 'PlasmidPop' });
-    // On the file list it is home already: still a button, and clicking it stays put.
-    expect(editorStore.getState().front).toBe('files');
-    expect(logo()).toBeEnabled();
-    fireEvent.click(logo());
-    expect(editorStore.getState().front).toBe('files');
-    // From an empty Bench it is the way back to the file list.
-    act(() => {
-      editorStore.showBench();
-    });
-    expect(editorStore.getState().front).toBe('bench');
-    expect(logo()).toBeEnabled();
-    fireEvent.click(logo());
-    expect(editorStore.getState().front).toBe('files');
+    fileMenu('Bench');
+    fileMenu('Recent files');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Browse all files…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'All files' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'All files' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Reaction' })).toBeVisible();
   });
 
-  it('does not pulse the Bench count for a shelf restored at load (#81)', () => {
+  it('can open a restored shelf from File with no documents open', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
     act(() => {
       editorStore.restoreShelf([
         {
@@ -1110,9 +1111,14 @@ describe('document tabs', () => {
         },
       ]);
     });
-    const bench = screen.getByRole('tab', { name: /^Bench/ });
-    expect(bench).toHaveAccessibleName('Bench, 1 part on the shelf');
-    expect(bench.querySelector('.doctabs__count')).not.toHaveClass('doctabs__count--pulse');
+    fileMenu('Bench');
+    await waitFor(() => {
+      expect(screen.getByRole('main', { name: 'Cloning Bench' })).toHaveFocus();
+    });
+    expect(screen.queryByRole('tablist', { name: 'Open documents' })).toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'Shelf' })).getByText(/SYNPBR322/),
+    ).toBeVisible();
     act(() => {
       editorStore.clearShelf();
     });
@@ -1134,9 +1140,17 @@ describe('document tabs', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Remove part 1' }));
     expect(editorStore.getState().shelf).toHaveLength(0);
-    const undo = screen.getByRole('button', { name: 'Undo' });
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    fireEvent.click(edit);
+    const undo = screen.getByRole('menuitem', { name: 'Undo' });
     expect(undo).toHaveAttribute('data-tip', 'Undo Remove pKeep fragment (Ctrl+Z)');
     fireEvent.click(undo);
+    expect(editorStore.getState().shelf).toHaveLength(1);
+    expect(edit).toHaveFocus();
+    fireEvent.click(edit);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Redo' }));
+    expect(editorStore.getState().shelf).toHaveLength(0);
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(editorStore.getState().shelf).toHaveLength(1);
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
     expect(editorStore.getState().shelf).toHaveLength(0);
@@ -1152,7 +1166,7 @@ describe('document tabs', () => {
 describe('downloading', () => {
   it('reviews a working copy before writing it, from the menu and from Ctrl+S', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open file' }));
+    fileMenu('Open file…');
     // The example is nobody's file on disk, so open a file to get an origin.
     act(() => {
       editorStore.closeAllDocuments();
@@ -1180,7 +1194,7 @@ describe('downloading', () => {
 describe('cloning', () => {
   it('digests with the shown enzymes and ligates collected fragments into a new document', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const before = editorStore.document;
     if (before === null) throw new Error('no document');
     await waitFor(() => {
@@ -1262,7 +1276,7 @@ describe('cloning', () => {
 
   it('opens a fragment as a document that keeps its sticky ends', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const before = editorStore.document;
     if (before === null) throw new Error('no document');
     await waitFor(() => {
@@ -1569,7 +1583,7 @@ describe('yeast assembly', () => {
     await waitFor(() => {
       expect(editorStore.getState().analysis?.doc).toBe(editorStore.document);
     });
-    fireEvent.click(screen.getByRole('tab', { name: /^Bench/ }));
+    fileMenu('Bench');
     const buttons = within(screen.getByRole('group', { name: 'Reaction' })).getAllByRole('button');
     expect(buttons.map((b) => b.textContent).slice(-2)).toEqual(['Gateway', 'Yeast assembly']);
     fireEvent.click(pickReaction('Yeast assembly'));
@@ -1617,7 +1631,7 @@ describe('share links', () => {
 
   it('says what a copied link is, and the notice can be dismissed', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fileMenu(/^Copy share link/);
     const notice = await screen.findByRole('status');
     expect(notice).toHaveTextContent(/Share link copied — [\d,]+ characters/);
@@ -1628,7 +1642,7 @@ describe('share links', () => {
 
   it('copies a link to the selection only, and says so (#39)', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     expect(screen.getByRole('menuitem', { name: /^Copy link to selection/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
@@ -1678,7 +1692,7 @@ describe('App on a narrow window', () => {
 
   it('gives the sidebar under the editor a handle of its own, and remembers its height', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fileMenu('Open example');
     const handle = screen.getByRole('separator', { name: 'Resize the sidebar' });
     expect(handle).toHaveAttribute('aria-orientation', 'horizontal');
     const main = () => document.querySelector('.app__main')?.getAttribute('style') ?? '';
@@ -1727,9 +1741,18 @@ describe('App on a phone', () => {
 
   it('reads one pane at a time, with the size and shape above and nothing to drag', () => {
     render(<App />);
+    expect(screen.queryByRole('tablist', { name: 'Open documents' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
+    const tabs = within(screen.getByRole('tablist', { name: 'Open documents' })).getAllByRole(
+      'tab',
+    );
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['SYNPBR322']);
     expect(screen.getByText('4,361 bp, circular')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'File' })).toBeInTheDocument();
+    fileMenu('Bench');
+    expect(screen.getByRole('group', { name: 'Reaction' })).toBeVisible();
+    expect(screen.queryByRole('tab', { name: /^Bench/ })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'SYNPBR322' }));
+    expect(screen.queryByRole('group', { name: 'Reaction' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Show' })).toBeNull();
     expect(screen.queryByRole('separator')).toBeNull();

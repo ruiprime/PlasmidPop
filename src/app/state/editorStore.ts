@@ -1611,7 +1611,7 @@ export class EditorStore {
   }
 
   /** Shows the Cloning Bench. The open documents stay in their tabs. */
-  showBench(from?: 'tab' | 'link' | 'key'): void {
+  showBench(from?: 'menu' | 'link' | 'key'): void {
     if (this.bench) return;
     if (from !== undefined) analytics.trackOnce('cloning', 'bench', from);
     this.activeId = null;

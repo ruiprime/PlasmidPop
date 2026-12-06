@@ -6,7 +6,7 @@ import { type DocumentSummary } from '@/storage';
 
 import { editorStore } from '../state/editorStore';
 import { persistence } from '../state/persistence';
-import { EmptyState } from './EmptyState';
+import { StoredFilesDialog } from './StoredFilesDialog';
 
 function row(id: string, tags: string[] = []): DocumentSummary {
   return {
@@ -26,10 +26,10 @@ function row(id: string, tags: string[] = []): DocumentSummary {
 async function browse(rows: DocumentSummary[]): Promise<HTMLElement> {
   vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
   vi.spyOn(persistence, 'listStored').mockResolvedValue(rows);
-  render(<EmptyState />);
+  render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
   await act(() => Promise.resolve());
   await act(() => Promise.resolve());
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
+
   return screen.getByRole('dialog', { name: 'All files' });
 }
 

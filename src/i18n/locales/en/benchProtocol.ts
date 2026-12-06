@@ -1,0 +1,17 @@
+export default {
+  title: 'Protocol for {{name}}',
+  routeTitle: 'Route protocol for {{name}}',
+  missingRecord: 'This document carries no record of how it was made.',
+  vector: 'Vector, ng',
+  vectorLabel: 'Vector ng',
+  ratio: 'Insert : vector',
+  ratioLabel: 'Insert to vector ratio',
+  default: 'default',
+  concentration: '{{name}}, ng/µL',
+  concentrationLabel: 'Concentration of {{name}}',
+  preview: 'Protocol preview',
+  routePreview: 'Route protocol preview',
+  reportLanguage: 'The preview and downloaded reports are in English.',
+  close: 'Close',
+  download: 'Download {{format}}',
+};

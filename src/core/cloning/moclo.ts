@@ -254,6 +254,11 @@ export interface PlanProduct {
   readonly result: GoldenGateResult;
 }
 
+export interface PlanGap {
+  readonly slot: PlanSlot;
+  readonly side: 'before' | 'after';
+}
+
 export interface AssemblyPlan {
   /** Number of combinations the slots allow. */
   readonly total: number;
@@ -262,24 +267,35 @@ export interface AssemblyPlan {
   readonly tooMany: boolean;
   /** Slot ends that no other slot's end meets, in a sentence each. */
   readonly gaps: readonly string[];
+  readonly gapDetails: readonly PlanGap[];
 }
 
 /** Most combinations a plan runs; each is a full digest of every part. */
 export const MAX_PLAN_COMBINATIONS = 500;
 
 /** Slot ends that nothing in the plan joins to: a ring needs every end met. */
-export function planGaps(slots: readonly PlanSlot[]): string[] {
-  const out: string[] = [];
+function findPlanGaps(slots: readonly PlanSlot[]): PlanGap[] {
+  const out: PlanGap[] = [];
   for (const [i, s] of slots.entries()) {
     const others = slots.filter((_, j) => j !== i);
     if (slots.length > 1 && !others.some((o) => o.left === s.right)) {
-      out.push(`Nothing follows ${s.label}: no slot starts with ${s.right}.`);
+      out.push({ slot: s, side: 'after' });
     }
     if (slots.length > 1 && !others.some((o) => o.right === s.left)) {
-      out.push(`Nothing precedes ${s.label}: no slot ends with ${s.left}.`);
+      out.push({ slot: s, side: 'before' });
     }
   }
   return out;
+}
+
+function describeGap({ slot, side }: PlanGap): string {
+  return side === 'after'
+    ? `Nothing follows ${slot.label}: no slot starts with ${slot.right}.`
+    : `Nothing precedes ${slot.label}: no slot ends with ${slot.left}.`;
+}
+
+export function planGaps(slots: readonly PlanSlot[]): string[] {
+  return findPlanGaps(slots).map(describeGap);
 }
 
 /**
@@ -291,10 +307,12 @@ export function planAssemblies(
   slots: readonly PlanSlot[],
   options: GoldenGateOptions,
 ): AssemblyPlan {
-  const gaps = planGaps(slots);
+  const gapDetails = findPlanGaps(slots);
+  const gaps = gapDetails.map(describeGap);
   const total = slots.length === 0 ? 0 : slots.reduce((n, s) => n * s.parts.length, 1);
-  if (total === 0) return { total: 0, products: [], tooMany: false, gaps };
-  if (total > MAX_PLAN_COMBINATIONS) return { total, products: [], tooMany: true, gaps };
+  if (total === 0) return { total: 0, products: [], tooMany: false, gaps, gapDetails };
+  if (total > MAX_PLAN_COMBINATIONS)
+    return { total, products: [], tooMany: true, gaps, gapDetails };
   const products: PlanProduct[] = [];
   const choose = (i: number, chosen: readonly PlanPart[]): void => {
     const slot = slots[i];
@@ -315,5 +333,5 @@ export function planAssemblies(
     for (const part of slot.parts) choose(i + 1, [...chosen, part]);
   };
   choose(0, []);
-  return { total, products, tooMany: false, gaps };
+  return { total, products, tooMany: false, gaps, gapDetails };
 }

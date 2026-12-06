@@ -33,7 +33,7 @@ beforeEach(() => {
 describe('Compare with…', () => {
   it('reads a file, says how the document differs from it, and opens nothing', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const before = editorStore.getState().documents.length;
     // The same record with ten bases gone from the middle of the first line
     // of the sequence, which is a deletion the review should find.
@@ -59,7 +59,7 @@ describe('Compare with…', () => {
 
   it('says plainly when the file holds the same document', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const file = fileFromOpenDocument('same.gb', (text) => text);
     await act(async () => {
       await compareWithFile(file);
@@ -70,7 +70,7 @@ describe('Compare with…', () => {
 
   it('does not call a file the same when only its name differs', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     // The same record under another LOCUS name: no base or feature to mark.
     const file = fileFromOpenDocument('renamed.gb', (text) =>
       text.replace(/^LOCUS {7}\S+/m, 'LOCUS       pOTHER'),
@@ -85,7 +85,7 @@ describe('Compare with…', () => {
 
   it('lines a rotated plasmid up instead of calling it different throughout', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const doc = editorStore.document;
     if (doc === null) throw new Error('expected a document');
     // The same plasmid, written from an origin 1,000 bases along: not one
@@ -105,7 +105,7 @@ describe('Compare with…', () => {
 
   it('shows both checksums when the two files are not the same molecule', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const file = fileFromOpenDocument('pBR322-other.gb', (text) =>
       text.replace(/^ {8}1 (\w{10})/m, '        1 '),
     );
@@ -120,7 +120,7 @@ describe('Compare with…', () => {
 
   it('reports a file it cannot read without opening a comparison', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     await act(async () => {
       await compareWithFile(gbFile('junk.gb', 'this is not a sequence at all!!'));
     });
@@ -132,7 +132,7 @@ describe('Compare with…', () => {
 
   it('picks the file through the toolbar input where there is no file picker', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const file = fileFromOpenDocument('picked.gb', (text) => text.replace('pBR322', 'pBR322x'));
     const input = document.querySelector<HTMLInputElement>(
       'input[aria-label="File to compare with"]',
@@ -159,7 +159,7 @@ function openShortenedCopy(name: string): string {
 describe('Compare with… another tab', () => {
   it('asks which tab, lists the others and not the one in front', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     openShortenedCopy('shorter');
     act(() => {
       editorStore.openDocument(SeqDocument.create({ name: 'third', sequence: 'ACGTACGT' }));
@@ -179,7 +179,7 @@ describe('Compare with… another tab', () => {
 
   it('compares with the tab picked, as that tab has it now', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const example = editorStore.getState().documentId;
     openShortenedCopy('shorter');
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
@@ -200,7 +200,7 @@ describe('Compare with… another tab', () => {
 
   it('goes straight to the file picker when no other tab is open', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const input = document.querySelector<HTMLInputElement>(
       'input[aria-label="File to compare with"]',
     );
@@ -215,7 +215,7 @@ describe('Compare with… another tab', () => {
 
   it('closes the chooser for the picker when a file on disk is asked for', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     openShortenedCopy('shorter');
     const input = document.querySelector<HTMLInputElement>(
       'input[aria-label="File to compare with"]',
@@ -234,7 +234,7 @@ describe('Compare with… another tab', () => {
 describe('Compare with… opening and marking the other side', () => {
   it('opens the file compared with as File ▸ Open would, origin and all', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const before = editorStore.getState().documents.length;
     const file = fileFromOpenDocument('pBR322-other.gb', (text) =>
       text.replace(/^ {8}1 (\w{10})/m, '        1 '),
@@ -256,7 +256,7 @@ describe('Compare with… opening and marking the other side', () => {
 
   it('marks the other side in the views for this document only', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const example = editorStore.getState().documentId;
     const file = fileFromOpenDocument('pBR322-other.gb', (text) =>
       text.replace(/^ {8}1 (\w{10})/m, '        1 '),
@@ -286,7 +286,7 @@ describe('Compare with… opening and marking the other side', () => {
 
   it('marks a rotated file as the dialog lined it up', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Open example: pBR322/ }));
     const doc = editorStore.document;
     if (doc === null) throw new Error('expected a document');
     const file = gbFile('pBR322-rotated.gb', writeGenBank(doc.setOrigin(1000)));

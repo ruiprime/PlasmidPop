@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+import { methodMessage } from './methodMessage';
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 
 import { type GatewayReaction, type SeqDocument, attSites, gateway, recordGateway } from '@/core';
@@ -10,35 +13,17 @@ import { AssemblyWarnings } from './AssemblyWarnings';
 import { BenchProduct } from './BenchProduct';
 import { ProductSummary } from './ProductSummary';
 
-const REACTIONS: readonly { value: GatewayReaction; label: string; title: string }[] = [
-  {
-    value: 'BP',
-    label: 'BP',
-    title: 'attB × attP: an attB substrate into a donor vector, giving an entry clone',
-  },
-  {
-    value: 'LR',
-    label: 'LR',
-    title: 'attL × attR: an entry clone into a destination vector, giving an expression clone',
-  },
-];
-
-/** What each side of each reaction is called, so the pickers say what to put there. */
-const ROLES: Readonly<Record<GatewayReaction, readonly [string, string]>> = {
-  BP: ['attB substrate', 'donor vector'],
-  LR: ['entry clone', 'destination vector'],
-};
+const REACTIONS: readonly GatewayReaction[] = ['BP', 'LR'];
 
 /** A document with the att sites it annotates, for the picker's second line. */
-function describe(doc: SeqDocument): string {
+function describe(doc: SeqDocument, noSites: string): string {
   const sites = attSites(doc);
-  return sites.length === 0
-    ? 'no att sites'
-    : sites.map((s) => `att${s.kind}${s.number}`).join(', ');
+  return sites.length === 0 ? noSites : sites.map((s) => `att${s.kind}${s.number}`).join(', ');
 }
 
 /** The two circles and what to say about them, once a reaction has run. */
 function renderProduct(
+  t: TFunction<'bench'>,
   product: SeqDocument | null,
   byproduct: SeqDocument | null,
   reaction: GatewayReaction,
@@ -48,7 +33,7 @@ function renderProduct(
   if (product === null) return null;
   return (
     <>
-      <p className="panel__note">{reaction === 'BP' ? 'Entry' : 'Expression'} clone:</p>
+      <p className="panel__note">{t(reaction === 'BP' ? 'entryResult' : 'expressionResult')}</p>
       <ProductSummary product={product} />
       <AssemblyWarnings texts={warnings} />
       <div className="panel__controls">
@@ -60,18 +45,18 @@ function renderProduct(
               open(product);
             }}
           >
-            Open clone
+            {t('openClone')}
           </button>
           {byproduct !== null && (
             <button
               type="button"
               className="button button--quiet button--small"
-              data-tip="The other circle the reaction makes, which carries the ccdB cassette"
+              data-tip={t('byproductTip')}
               onClick={() => {
                 open(byproduct);
               }}
             >
-              Open byproduct
+              {t('openByproduct')}
             </button>
           )}
         </div>
@@ -86,8 +71,11 @@ function renderProduct(
  * front of you" more than the other.
  */
 export function GatewayPanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const { documents, bench } = useEditorState();
   const { reaction, insertId, vectorId } = bench.gateway;
+  const firstRole = t(reaction === 'BP' ? 'substrate' : 'entry');
+  const secondRole = t(reaction === 'BP' ? 'donor' : 'destinationVector');
   const setReaction = (next: GatewayReaction): void => {
     editorStore.updateBench('gateway', { reaction: next });
   };
@@ -141,10 +129,7 @@ export function GatewayPanel() {
 
   if (docs.length < 2) {
     return (
-      <p className="panel__note">
-        Open both molecules: the {ROLES[reaction][0]} and the {ROLES[reaction][1]}, each in its own
-        tab. Their att sites are read from the annotation the files carry.
-      </p>
+      <p className="panel__note">{t('gatewayEmpty', { first: firstRole, second: secondRole })}</p>
     );
   }
 
@@ -159,10 +144,10 @@ export function GatewayPanel() {
           set(e.target.value);
         }}
       >
-        <option value="">choose a tab</option>
+        <option value="">{t('chooseTab')}</option>
         {docs.map((d) => (
           <option key={d.id} value={d.id}>
-            {d.doc.name} — {describe(d.doc)}
+            {d.doc.name} — {describe(d.doc, t('noSites'))}
           </option>
         ))}
       </select>
@@ -184,42 +169,59 @@ export function GatewayPanel() {
         parts={[insert, vector].flatMap((d, i) =>
           d === undefined
             ? []
-            : [{ id: i === 0 ? insertId : vectorId, document: d, detail: describe(d) }],
+            : [
+                {
+                  id: i === 0 ? insertId : vectorId,
+                  document: d,
+                  detail: describe(d, t('noSites')),
+                },
+              ],
         )}
       />
       <div className="panel__controls">
-        <div className="segmented" role="group" aria-label="Reaction type">
+        <div className="segmented" role="group" aria-label={t('reaction')}>
           {REACTIONS.map((r) => (
             <button
-              key={r.value}
+              key={r}
               type="button"
-              className={`segmented__button${reaction === r.value ? ' segmented__button--active' : ''}`}
-              aria-pressed={reaction === r.value}
-              data-tip={r.title}
+              className={`segmented__button${reaction === r ? ' segmented__button--active' : ''}`}
+              aria-pressed={reaction === r}
+              data-tip={t(r === 'BP' ? 'bpTip' : 'lrTip')}
               onClick={() => {
-                setReaction(r.value);
+                setReaction(r);
               }}
             >
-              {r.label}
+              {r}
             </button>
           ))}
         </div>
       </div>
       <div className="panel__controls">
-        {picker(ROLES[reaction][0], insertId, setInsertId)}
-        {picker(ROLES[reaction][1], vectorId, setVectorId)}
+        {picker(firstRole, insertId, setInsertId)}
+        {picker(secondRole, vectorId, setVectorId)}
       </div>
 
       {result === null ? (
         <p className="panel__note">
-          Choose the {ROLES[reaction][0]} and the {ROLES[reaction][1]}. A {reaction} needs two att
-          {reaction === 'BP' ? 'B' : 'L'} sites on the first and two att
-          {reaction === 'BP' ? 'P' : 'R'} sites on the second.
+          {t('gatewayChoose', {
+            first: firstRole,
+            second: secondRole,
+            reaction,
+            a: reaction === 'BP' ? 'attB' : 'attL',
+            b: reaction === 'BP' ? 'attP' : 'attR',
+          })}
         </p>
       ) : result.problem !== null ? (
-        <p className="panel__error">{result.problem}</p>
+        <p className="panel__error">{methodMessage(t, result.problem, result.problemMessage)}</p>
       ) : (
-        renderProduct(result.product, result.byproduct, reaction, result.warnings, open)
+        renderProduct(
+          t,
+          result.product,
+          result.byproduct,
+          reaction,
+          result.warnings.map((w, index) => methodMessage(t, w, result.warningMessages?.[index])),
+          open,
+        )
       )}
     </>
   );

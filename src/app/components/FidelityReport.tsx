@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import { type FidelityTable, formatFidelity, setFidelity } from '@/core';
@@ -41,40 +42,36 @@ const NAMED = 3;
  * browser and never uploaded.
  */
 function FidelityImport({ onClose }: { readonly onClose: () => void }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const { busy, summary, error, take } = useFileImport((file) =>
     persistence.importFidelityFile(file),
   );
 
   return (
     <div className="panel__section enzyme-import">
-      <h3 className="panel__heading">Import a fidelity table</h3>
-      <p className="panel__note">
-        A ligase end-joining table says how often each pair of overhangs is joined, measured rather
-        than assumed. PlasmidPop does not ship one: the published tables are not ours to pass on.
-        Get the one for your ligase and conditions — the supporting information of a ligase-fidelity
-        paper, or your ligase supplier&rsquo;s own tool — and open it here.
-      </p>
-      <p className="panel__note panel__note--quiet">
-        An Excel workbook (.xlsx) as published, or the table saved as CSV or tab-separated text. It
-        should be a square matrix: a first row of overhangs, then one row per overhang, each cell a
-        count. It is read in your browser and never uploaded.
-      </p>
-      <FileDrop
-        accept={FIDELITY_FILE_ACCEPT}
-        hint="or drop the table here"
-        busy={busy}
-        onFile={take}
-      />
-      {error !== null && <p className="panel__note panel__note--error">{error}</p>}
+      <h3 className="panel__heading">{t('fidelityTitle')}</h3>
+      <p className="panel__note">{t('fidelityIntro')}</p>
+      <p className="panel__note panel__note--quiet">{t('matrixFormat')}</p>
+      <FileDrop accept={FIDELITY_FILE_ACCEPT} hint={t('dropTable')} busy={busy} onFile={take} />
+      {error !== null && (
+        <details className="panel__note panel__note--error">
+          <summary>{t('tableError')}</summary>
+          {error}
+        </details>
+      )}
       {summary !== null && (
         <p className="panel__note">
-          {summary.label}: {summary.overhangs.toLocaleString()} overhangs of{' '}
-          {summary.overhangLength} bases, {summary.events.toLocaleString()} ligations counted.
+          {t('matrixSummary', {
+            label: summary.label,
+            ends: summary.overhangs.toLocaleString(),
+            length: summary.overhangLength,
+            events: summary.events.toLocaleString(),
+          })}
         </p>
       )}
       <div className="panel__buttons">
         <button type="button" className="button button--small" onClick={onClose}>
-          Done
+          {t('done')}
         </button>
       </div>
     </div>
@@ -99,6 +96,7 @@ export function FidelityReport({
   readonly overhangs: readonly string[];
   readonly table: FidelityTable | null;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const [importing, setImporting] = useState(false);
 
   if (importing) {
@@ -114,16 +112,21 @@ export function FidelityReport({
   if (table === null) {
     return (
       <p className="panel__note panel__note--quiet">
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setImporting(true);
+        <Trans
+          ns="bench"
+          i18nKey="methods.requestTable"
+          components={{
+            importTable: (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setImporting(true);
+                }}
+              />
+            ),
           }}
-        >
-          Import a ligase fidelity table
-        </button>{' '}
-        to score these overhangs by measured end-joining rather than by the design rules alone.
+        />
       </p>
     );
   }
@@ -137,31 +140,29 @@ export function FidelityReport({
     <div className="fidelity">
       {ambiguous ? (
         <p className="panel__note">
-          <strong>Fidelity not scored</strong>{' '}
+          <strong>{t('notScored')}</strong>{' '}
           <span className="panel__heading-note">
-            {scored.ambiguous.map(([a, b]) => `${a} and ${b}`).join(', ')}{' '}
-            {scored.ambiguous.length === 1 ? 'can be' : 'can each be'} the same junction, so the
-            parts there can go in either order.
+            {t('ambiguous', {
+              pairs: scored.ambiguous.map(([a, b]) => t('ambiguousPair', { a, b })).join(', '),
+              count: scored.ambiguous.length,
+            })}
           </span>
         </p>
       ) : (
         <p className="panel__note">
-          <strong>Fidelity {formatFidelity(scored.fidelity)}</strong>{' '}
+          <strong>{t('fidelity', { score: formatFidelity(scored.fidelity) })}</strong>{' '}
           <span className="panel__heading-note">
-            by {table.label}, over {scored.junctions.length}{' '}
-            {scored.junctions.length === 1 ? 'junction' : 'junctions'}
+            {t('fidelitySource', { label: table.label, count: scored.junctions.length })}
           </span>
         </p>
       )}
       {named.length > 0 && (
-        <ul className="fidelity__worst" aria-label="Worst overhang pairs">
+        <ul className="fidelity__worst" aria-label={t('worst')}>
           {named.map((w) => (
             <li key={`${w.a}-${w.b}`}>
               <code>{w.a}</code> + <code>{w.b}</code>{' '}
               <span className="panel__heading-note">
-                {w.a === w.b
-                  ? `joins a copy of itself in ${formatFidelity(w.rate)} of its ligations`
-                  : `mis-joins in ${formatFidelity(w.rate)} of its ligations`}
+                {t(w.a === w.b ? 'selfJoined' : 'misJoined', { rate: formatFidelity(w.rate) })}
               </span>
             </li>
           ))}
@@ -169,38 +170,39 @@ export function FidelityReport({
       )}
       {named.length === 0 && (
         <p className="panel__note panel__note--quiet">
-          No pair mis-joins in as much as {formatFidelity(WORTH_NAMING)} of its ligations.
+          {t('noneWorst', { rate: formatFidelity(WORTH_NAMING) })}
         </p>
       )}
       {scored.unknown.length > 0 && (
         <p className="panel__note panel__note--quiet">
-          Not scored: {scored.unknown.join(', ')} — the table covers overhangs of{' '}
-          {table.overhangLength} bases.
+          {t('unknownEnds', { ends: scored.unknown.join(', '), length: table.overhangLength })}
         </p>
       )}
       <p className="panel__note panel__note--quiet">
-        Measured end-joining, not a prediction of your reaction: it is the table&rsquo;s ligase,
-        temperature and time.{' '}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setImporting(true);
+        <Trans
+          ns="bench"
+          i18nKey="methods.tableActions"
+          components={{
+            change: (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setImporting(true);
+                }}
+              />
+            ),
+            forget: (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  void persistence.forgetFidelityTable();
+                }}
+              />
+            ),
           }}
-        >
-          Import another
-        </button>{' '}
-        or{' '}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            void persistence.forgetFidelityTable();
-          }}
-        >
-          forget this one
-        </button>
-        .
+        />
       </p>
     </div>
   );

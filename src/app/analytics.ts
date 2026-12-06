@@ -346,7 +346,7 @@ export const EVENTS = {
     /** A yeast assembly (#411) opened (`yeast`) or its tail primers saved to My primers (`yeast-oligos`); never a name. */
     'yeast',
     'yeast-oligos',
-    /** The Bench was brought to the front: `tab` from the tab strip, `link` from the Cloning tab, `key` by Alt+0. */
+    /** The Bench was brought to the front: `menu` from File, `link` from a contextual button, `key` by shortcut. */
     'bench',
     'shelf-undo',
     'shelf-redo',

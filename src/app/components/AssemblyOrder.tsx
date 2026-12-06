@@ -1,11 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { Fragment } from 'react';
 
-import {
-  type DroppedPart,
-  type GibsonAssembly,
-  type GibsonJoin,
-  describeGibsonDropped,
-} from '@/core';
+import { type DroppedPart, type GibsonAssembly, type GibsonJoin } from '@/core';
 
 import { AssemblyWarnings } from './AssemblyWarnings';
 import { ProductSummary } from './ProductSummary';
@@ -38,15 +34,16 @@ export function AssemblyOrder({
   readonly vectorIndex?: number | null;
   readonly judge: (join: GibsonJoin) => JunctionVerdict;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   const last = assembly.order.length - 1;
   return (
     <>
       <p className="panel__note">
-        {assembly.order.length === 1
-          ? '1 part closes on itself'
-          : `${assembly.order.length} parts join`}{' '}
-        into a {assembly.product.length.toLocaleString()} bp {circular ? 'circle' : 'molecule'}, in
-        this order:
+        {t(assembly.order.length === 1 ? 'selfClosingOrder' : 'joinedOrder', {
+          count: assembly.order.length,
+          length: assembly.product.length,
+          shape: t(circular ? 'circle' : 'molecule'),
+        })}
       </p>
       <ol className="part-list" aria-label={label}>
         {assembly.order.map((p, i) => {
@@ -58,8 +55,8 @@ export function AssemblyOrder({
                 <span className="part__text">
                   <span className="part__name">
                     {p.document.name}
-                    {p.flipped ? ' (flipped)' : ''}
-                    {i === vectorIndex ? ' (vector)' : ''}
+                    {p.flipped ? t('flipped') : ''}
+                    {i === vectorIndex ? t('vectorSuffix') : ''}
                   </span>
                   <span className="part__detail">{p.document.length.toLocaleString()} bp</span>
                 </span>
@@ -72,7 +69,10 @@ export function AssemblyOrder({
         })}
       </ol>
       <ProductSummary product={assembly.product} />
-      <AssemblyWarnings texts={assembly.warnings.map((w) => w.text)} />
+      <AssemblyWarnings
+        texts={assembly.warnings.map((w) => w.text)}
+        summaries={assembly.warnings.map((w) => t(`warningKinds.${w.kind}`))}
+      />
     </>
   );
 }
@@ -86,17 +86,20 @@ function JunctionRow({
   readonly verdict: JunctionVerdict;
   readonly closing: boolean;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   return (
     <li
       className={`junction${verdict.weak ? ' junction--weak' : ' junction--ok'}`}
-      data-tip={`Shared: ${join.overlap.toUpperCase()}`}
+      data-tip={t('shared', { sequence: join.overlap.toUpperCase() })}
     >
       <span className="junction__mark" aria-hidden="true">
         {verdict.weak ? '!' : '✓'}
       </span>
       <span className="junction__text">
-        {closing ? 'closes: ' : ''}
-        {join.length} bp overlap, {verdict.detail}
+        {t(closing ? 'closingOverlap' : 'junctionOverlap', {
+          length: join.length,
+          detail: verdict.detail,
+        })}
       </span>
     </li>
   );
@@ -110,16 +113,15 @@ export function DroppedParts({
   readonly dropped: readonly DroppedPart[];
   readonly minOverlap: number;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   return (
     <details className="gg__left-out">
-      <summary>
-        {dropped.length === 1 ? '1 document left out' : `${dropped.length} documents left out`}
-      </summary>
+      <summary>{t('leftOut', { count: dropped.length })}</summary>
       <ul>
         {dropped.map((d, i) => (
           <li key={`${d.document.name}-${i}`} className="gg__dropped">
             <span className="gg__dropped-size">{d.document.name}</span>{' '}
-            {describeGibsonDropped(d, minOverlap)}.
+            {t(d.reason === 'circular' ? 'droppedCircular' : 'droppedShort', { min: minOverlap })}
           </li>
         ))}
       </ul>

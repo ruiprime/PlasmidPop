@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   type Feature,
@@ -130,6 +131,7 @@ export function PrimerDesignPage({
   onDesigned,
   onResults,
 }: Props) {
+  const { t } = useTranslation('digest');
   const { selection, primerCriteria } = useEditorState();
   const hasTarget = selection !== null && !isEmptyRange(selection);
   const feature = hasTarget ? featureAt(doc, selection) : null;
@@ -177,11 +179,12 @@ export function PrimerDesignPage({
           <button
             type="button"
             className="link"
+            data-tip={t('benchTip')}
             onClick={() => {
               editorStore.showBench('link');
             }}
           >
-            Open the Bench ›
+            {t('openBench')}
           </button>
         </p>
         <CloningDesign

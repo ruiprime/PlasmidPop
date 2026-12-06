@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type ReactNode } from 'react';
 
 import { copyText } from '../clipboard';
@@ -15,11 +16,12 @@ export function PrimerLine({
 }: {
   readonly label: string;
   readonly sequence: string;
-  /** The Copy button's accessible name; by default `Copy the ${label.toLowerCase()} primer`. */
+  /** Overrides the Copy button's accessible name when the primer needs extra context. */
   readonly copyLabel?: string;
   /** The meta line: length, tail, Tm, as each design puts it. */
   readonly children: ReactNode;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   return (
     <li className="pair">
       <div className="pair__row pair__row--wide">
@@ -32,12 +34,12 @@ export function PrimerLine({
           <button
             type="button"
             className="button button--quiet button--small"
-            aria-label={copyLabel ?? `Copy the ${label.toLowerCase()} primer`}
+            aria-label={copyLabel ?? t('copyPrimer', { label: label.toLowerCase() })}
             onClick={() => {
               copyText(sequence);
             }}
           >
-            Copy
+            {t('copy')}
           </button>
         </span>
       </div>

@@ -6,12 +6,14 @@ import {
   diffDocuments,
   rangeSegment,
 } from '@/core';
+import i18n from '@/i18n';
 
 import {
   changeSelection,
   changeStops,
   describeEditDiff,
   describeIdentityChange,
+  editsBaselineLabel,
   identityChange,
   renameNote,
   stepChange,
@@ -24,6 +26,17 @@ const SEQ = 'ACGTTGCAAGGCTTAACCGG';
 
 describe('describeEditDiff', () => {
   const base = SeqDocument.create({ sequence: SEQ });
+
+  it('localizes the revision summary while preserving the compared document name', () => {
+    const t = i18n.getFixedT('zh-CN', 'common');
+    const feature = createFeature({ type: 'gene', name: 'lacZ', segments: [rangeSegment(1, 4)] });
+    const edited = base.addFeature(feature).insert(12, 'A');
+    expect(describeEditDiff(diffDocuments(base, edited), t)).toBe('+1 bp · 1 个元件');
+    expect(describeIdentityChange({ nameWas: 'old', topologyWas: 'circular' }, t)).toBe(
+      '已重命名 · 已转为线性',
+    );
+    expect(editsBaselineLabel('compared', 'pTest.gb', t)).toBe('与 pTest.gb 比较');
+  });
 
   it('says nothing when there is nothing', () => {
     expect(describeEditDiff(null)).toBe('');

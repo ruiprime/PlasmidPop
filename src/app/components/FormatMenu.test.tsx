@@ -145,7 +145,8 @@ describe('FormatMenu', () => {
     expect([...editorStore.getState().transcriptPicks]).toEqual([['INS', 'NM_000207.3']]);
     expect(pick).toHaveValue('NM_000207.3');
     expect(screen.getByText(/1 transcript picked/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Format/ })).toHaveTextContent('1 picked');
+    expect(screen.getByRole('menu', { name: 'Format and layout' })).toHaveTextContent('1 picked');
+    expect(screen.getByRole('button', { name: 'Format' })).toHaveTextContent(/^Format$/);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show all transcripts' }));
     expect(editorStore.getState().transcriptPicks.size).toBe(0);
     expect(pick).toHaveValue('all');

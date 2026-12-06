@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 
 import {
   type DigestFragment,
@@ -12,6 +12,7 @@ import {
   ligate,
   ligationWrongClones,
 } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { BenchProduct } from './BenchProduct';
 import { BenchProductSlot } from './benchProductSlot';
@@ -98,6 +99,31 @@ const ligationWrong =
   };
 
 describe('BenchProduct check digest against the empty vector (#78)', () => {
+  it('translates the product preview and gel legend in place, keeping the chosen enzyme', () => {
+    const preference = getLanguagePreference();
+    const parts = [part('v', backbone), part('i', insert)];
+    const column = renderBench(parts, undefined, ligationWrong(parts));
+    const picker = column.getByRole<HTMLSelectElement>('combobox', { name: 'Check digest enzyme' });
+    fireEvent.change(picker, { target: { value: 'EcoRI' } });
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      expect(column.getByRole('combobox', { name: '验证用限制酶' })).toHaveValue('EcoRI');
+      expect(column.getByRole('img', { name: 'pVec-ins 的图谱' })).toBeInTheDocument();
+      const legend = column.getByRole('list', { name: '其他可能产物的条带' });
+      expect(legend).toHaveTextContent('空载体');
+      expect(legend).toHaveTextContent('插入片段反向');
+      expect(column.getByText(/胶图中省略的其他可能产物/)).toHaveTextContent(
+        '两个插入片段尾端相连',
+      );
+    } finally {
+      act(() => {
+        setLanguagePreference(preference);
+      });
+    }
+  });
+
   it('ranks by how well the product and the self-closed vector differ, and draws both', () => {
     const column = renderBench([part('v', backbone), part('i', insert)]);
     const against = column.getByRole('combobox', { name: 'Vector to check against' });

@@ -14,8 +14,8 @@ import { type BenchReaction, isBenchReaction } from './cloningReaction';
  * What the Bench's reactions were left at: which one is open, which parts
  * each leaves out of its tube, the enzymes and molecules picked, and a name
  * being typed for the product (item 49). It lives in the store rather than
- * in the panels because the Bench is a tab: it goes away behind a document
- * and comes back, and what was ticked should come back with it. It is also
+ * in the panels so opening a document and returning to the Bench preserves
+ * the reaction settings. It is also
  * remembered across reloads with the view preferences, best effort.
  *
  * Parts are named by id, a tab's document id or a shelf part's id, so a tick

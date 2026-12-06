@@ -159,43 +159,64 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 20px;
-  padding: 8px 16px;
+  justify-content: flex-start;
+  gap: 4px 12px;
+  min-height: 38px;
+  padding: 3px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-2);
-  min-height: 48px;
 }
 
-.toolbar__brand {
-  margin: 0;
+.toolbar > .copy-banner {
+  flex-basis: 100%;
+}
+
+.toolbar__menus {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  color: var(--ink);
+  gap: 2px;
 }
 
-.toolbar__brand .logo {
-  display: block;
-}
-
-.toolbar__home {
-  display: block;
-  padding: 2px 4px;
-  margin: -2px -4px;
+.toolbar__command {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 3px 9px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.toolbar__home:hover {
+.toolbar__command:hover:enabled,
+.toolbar__command[aria-expanded='true'] {
   background: var(--surface-3);
+}
+
+.toolbar__command:disabled {
+  color: var(--ink-3);
+  opacity: 0.65;
+  cursor: default;
+}
+
+.toolbar__menus > .menu > .menu__list {
+  left: 0;
+  right: auto;
 }
 
 .toolbar__doc {
   display: flex;
+  flex: 1 1 8rem;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--line);
 }
 
 .toolbar__name {
@@ -242,6 +263,10 @@ button {
 }
 
 .toolbar__meta {
+  flex-shrink: 100000;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -258,53 +283,6 @@ button {
 
 .toolbar__dirty {
   color: var(--accent);
-}
-
-/* Clusters (file, history, view, show) read as groups: a wide gap between
-   them, a narrow one inside a cluster. */
-/* The actions and the ? at the row's right end: one flex item, so a row that
-   cannot hold both breaks before both and the ? is never alone on a row (#494). */
-.toolbar__end {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: inherit;
-  min-width: 0;
-}
-
-.toolbar__language {
-  position: relative;
-  flex: none;
-  padding-inline: 0.45rem;
-  white-space: nowrap;
-}
-
-.toolbar__language select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.toolbar__language:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.toolbar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px 16px;
-}
-
-.toolbar__group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .toggle {
@@ -408,9 +386,28 @@ button {
   border-top: 0;
 }
 
+/* Keep the full method names visible in either language, even in a narrow column. */
+.bench__methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--line);
+}
+
+.bench__methods > .segmented__button {
+  flex: 1 0 auto;
+  border: 0;
+}
+
 /* The column is the shelf's to fill; in the sidebar it had to share. */
 .bench .shelf-list {
   max-height: none;
+}
+
+.bench__preview:not(:empty) + .bench__placeholder {
+  display: none;
 }
 
 /* The product's map, drawn as the editor's is, read-only. */
@@ -473,10 +470,6 @@ button {
   .app__main--bench {
     grid-template-rows: minmax(0, 1fr);
   }
-
-  .toolbar__meta {
-    display: none;
-  }
 }
 
 /* Editor column */
@@ -529,21 +522,6 @@ button {
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* Undo and Redo: Redo is Undo mirrored (#293). */
-.history__icon {
-  display: block;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.history__icon--redo {
-  transform: scaleX(-1);
 }
 
 /* Style, Case and Set origin: in the bar when it is wide, behind
@@ -2223,31 +2201,7 @@ button {
   }
 }
 
-/*
- * A part arrived on the shelf: the Bench tab's count flashes once (#81).
- * Colour and a ring only, never a size change: the tab's label cuts what
- * overflows it with an ellipsis, and a pill scaled past its box was cut
- * away whole ("Bench…") for as long as it was scaled. A box shadow is
- * drawn outside the box without counting as overflow.
- */
-.doctabs__count--pulse {
-  animation: doctabs-count-pulse 1200ms ease-out;
-}
-
-@keyframes doctabs-count-pulse {
-  0%,
-  40% {
-    background: var(--accent);
-    color: var(--accent-ink);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 3px transparent;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .doctabs__count--pulse,
   .statusbar__countdown-arc,
   .statusbar__error--fading {
     animation: none;
@@ -2564,21 +2518,6 @@ button {
 
 .doctabs__tab--drop-after {
   box-shadow: inset -2px 0 0 var(--accent);
-}
-
-/* The Bench tab's count of parts on the shelf. */
-.doctabs__count {
-  display: inline-block;
-  min-width: 1.5em;
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: var(--surface-3);
-  color: var(--ink-2);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-  text-align: center;
 }
 
 .doctabs__close {
@@ -3073,6 +3012,31 @@ button {
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+
+.menu__list--submenu {
+  position: fixed;
+  right: auto;
+  z-index: 11;
+  width: max-content;
+  min-width: min(200px, calc(100vw - 16px));
+  max-width: min(22rem, calc(100vw - 16px));
+  box-sizing: border-box;
+}
+
+.menu__item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu__item[aria-disabled='true'] {
+  color: var(--ink-3);
+  cursor: default;
+  white-space: normal;
+}
+
+.menu__item[aria-haspopup='menu'][aria-expanded='true'] {
+  background: var(--surface-3);
 }
 
 /* A quiet aside beside a menu group's heading. */
@@ -5095,23 +5059,8 @@ button {
 
 @media (max-width: 600px) {
   .toolbar {
-    padding: 6px 10px;
-    gap: 4px 10px;
-  }
-
-  .toolbar__brand .logo {
-    height: 22px;
-    width: auto;
-  }
-
-  /* The wrapper of the actions and the ? (#494) is not a box here: they are
-     items of the toolbar as before, the phone's layout untouched. */
-  .toolbar__end {
-    display: contents;
-  }
-
-  .toolbar__actions {
-    margin-left: auto;
+    gap: 3px 8px;
+    padding-inline: 6px;
   }
 
   /* The app is a fixed shell whose panes scroll; the document itself must
@@ -5121,27 +5070,17 @@ button {
     overflow: hidden;
   }
 
-  /* The start card links the example too; without the button the help
-     button keeps to the same row as New, From NCBI and Open file. */
-  .toolbar__example {
-    display: none;
-  }
-
-  /* Keep the size and shape visible in the phone reader. */
-  .toolbar__meta {
-    display: inline;
-  }
-
-  .toolbar__name {
-    max-width: 60vw;
-  }
-
-  /* The size and shape under the name rather than beside it, so the brand,
-     the name and the File menu share one row on a 390px screen. */
   .toolbar__doc {
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
+    padding-inline-start: 8px;
+  }
+
+  .toolbar__name,
+  .toolbar__meta,
+  .toolbar__rename {
+    max-width: 100%;
   }
 
   .toolbar__meta {
@@ -5158,116 +5097,7 @@ button {
   }
 }
 
-/* #494: the name and size give way before anything wraps. The row breaks
-   lines by each item's flex base size, so the document block's is 0 with a
-   floor of 4rem: it grows to fill the row and shrinks (name and size with an
-   ellipsis) down to the floor, and only then do the buttons drop to a row of
-   their own, the ? with them. The phone's own rules are left alone. */
-@media (min-width: 601px) {
-  .toolbar__doc {
-    flex: 1 1 0;
-    min-width: 4rem;
-  }
-
-  /* The size and shape give way first, and so far ahead of the name that a
-     fraction of a pixel is not taken from it (it would clip a letter). */
-  .toolbar__meta {
-    flex-shrink: 100000;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-/* #489, after the icons: what they did not free is taken from the rest of the
-   row, so the ? keeps to the first row down to about 800 px (measured in
-   Chrome: the first fix left it wrapping at 1000 px). Before the short
-   windows' rule below, which keeps its own say where the two meet. */
-@media (min-width: 601px) and (max-width: 1160px) {
-  /* The logo is its mark alone (the SVG is cut at the mark, its aria-label
-     stays), the name and size stand one over the other as on a phone and
-     give way with an ellipsis, and the gaps and padding are narrower. */
-  .toolbar {
-    gap: 6px 12px;
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-
-  .toolbar__brand .logo {
-    width: 27px;
-  }
-
-  .toolbar__doc {
-    /* Grows to this cap and no further; the flex base size is the 601px
-       rule's (#494), so a long name never costs a wrap before it is squeezed. */
-    max-width: 160px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-
-  /* The name's own negative margins make its box 12px wider than its slot. */
-  .toolbar__name {
-    max-width: calc(100% + 12px);
-  }
-
-  .toolbar__meta {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 12px;
-  }
-
-  .toolbar__actions {
-    gap: 6px 10px;
-  }
-}
-
-/* A short window that is not a phone: a phone on its side (about 800 x 400)
-   or a laptop window dragged short (#296; SHORT_WINDOW_QUERY in layout.ts,
-   with a floor so the phone's own rules above are left alone). Tighter
-   spacing keeps the actions together while still allowing them to wrap. */
-@media (min-width: 601px) and (max-width: 1000px) and (max-height: 500px) {
-  .toolbar {
-    padding: 4px 10px;
-    gap: 4px 10px;
-    min-height: 0;
-  }
-
-  .toolbar__brand .logo {
-    height: 22px;
-    width: auto;
-  }
-
-  /* The size and the shape under the name, as on a phone, so they cost
-     the row no width. */
-  .toolbar__doc {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-
-  .toolbar__name {
-    max-width: 20vw;
-  }
-
-  .toolbar__meta {
-    display: inline;
-    font-size: 12px;
-  }
-
-  .toolbar__actions {
-    gap: 4px 8px;
-  }
-
-  /* The toolbar's own buttons, not those inside its menus' lists. */
-  .toolbar .button:not(.menu__list *),
-  .toolbar .segmented__button:not(.menu__list *) {
-    padding: 4px 8px;
-  }
-}
-
-/* Document actions and the compact view menu use icons on narrow desktop windows. */
+/* The compact view selector in the edit bar shows its icon on narrow desktop windows. */
 .toolbar__icon {
   display: none;
   width: 16px;
@@ -5292,6 +5122,7 @@ button {
 
 /* Where the primary pointer is a finger, what it lands on is bigger. */
 @media (pointer: coarse) {
+  .toolbar__command,
   .button,
   .segmented__button {
     min-height: 36px;
@@ -8219,12 +8050,6 @@ button {
 
 /* Browse all files, grouped products, and the Undo toast (item 111) */
 
-.recent__browse {
-  width: 100%;
-  max-width: 34rem;
-  margin: 12px 0 0;
-}
-
 .recent__select {
   flex: none;
   margin-left: 12px;
@@ -8305,6 +8130,14 @@ button {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 32px);
+}
+
+.browse .recent--unkept {
+  margin: 0 0 6px;
+}
+
+.dialog > .storage-status {
+  margin: 0 0 16px;
 }
 
 .browse__controls {

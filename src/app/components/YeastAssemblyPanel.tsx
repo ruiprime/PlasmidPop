@@ -1,7 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 
 import { YEAST_OVERLAP, clampYeastOverlap, recordGibson, yeastAssembly } from '@/core';
 
+import { AssemblyProblemNote } from './AssemblyProblemNote';
+import { methodMessage } from './methodMessage';
 import { analytics } from '../analytics';
 import { FIXED_BY, cloneCheckFromParts, longestPart, openCloneCheck } from '../cloneCheck';
 import { openGuide } from '../help/openGuide';
@@ -22,6 +25,7 @@ import { useTube } from './tube';
  * junctions judged by length and GC, and the warnings of `yeastWarnings`.
  */
 export function YeastAssemblyPanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   const { documents, shelf, bench } = useEditorState();
   const { minOverlap, circular, name, vectorId } = bench.yeast;
   const excluded = useMemo(() => new Set(bench.yeast.excluded), [bench.yeast.excluded]);
@@ -76,7 +80,7 @@ export function YeastAssemblyPanel() {
       ...(trimmed === '' ? {} : { name: trimmed }),
     });
     if (run.assembly === null) {
-      editorStore.fail(run.problem ?? 'The parts do not assemble.');
+      editorStore.fail(methodMessage(t, run.problem ?? t('notAssembled'), run.problemMessage));
       return;
     }
     analytics.track('cloning', 'yeast');
@@ -106,12 +110,7 @@ export function YeastAssemblyPanel() {
   };
 
   if (ingredients.length === 0) {
-    return (
-      <p className="panel__note">
-        Open the linearised vector and the inserts, each ending in the bases the next one starts
-        with, or shelve the pieces from a digest in the Cloning tab.
-      </p>
-    );
+    return <p className="panel__note">{t('empty')}</p>;
   }
 
   const assembly = result?.assembly ?? null;
@@ -130,7 +129,7 @@ export function YeastAssemblyPanel() {
         }
       />
       <p className="panel__note panel__note--quiet">
-        Linearise the vector first: digest it and shelve the piece, or amplify it by inverse PCR.{' '}
+        {t('linearise')}{' '}
         <button
           type="button"
           className="button button--quiet button--small"
@@ -138,21 +137,21 @@ export function YeastAssemblyPanel() {
             openGuide('12-cloning#yeast-assembly');
           }}
         >
-          What this means
+          {t('whatThisMeans')}
         </button>
       </p>
       <div className="panel__controls">
         <label className="panel__field">
-          <span>Vector</span>
+          <span>{t('vector')}</span>
           <select
             className="panel__select"
             value={vectorPart === undefined ? '' : vectorPart.id}
-            data-tip="The linearised vector, whose two ends the homology closes; the other parts are inserts"
+            data-tip={t('vectorTip')}
             onChange={(e) => {
               setVectorId(e.target.value);
             }}
           >
-            <option value="">none (all parts are inserts)</option>
+            <option value="">{t('allInserts')}</option>
             {used.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.document.name}
@@ -161,14 +160,14 @@ export function YeastAssemblyPanel() {
           </select>
         </label>
         <label className="panel__field">
-          <span>Overlap</span>
+          <span>{t('overlap')}</span>
           <input
             className="panel__number"
             type="number"
             min={YEAST_OVERLAP.min}
             max={YEAST_OVERLAP.max}
             value={pending ?? String(minOverlap)}
-            data-tip={`The shortest homology to accept at a junction, ${YEAST_OVERLAP.min} to ${YEAST_OVERLAP.max} bp`}
+            data-tip={t('yeastOverlapTip', { min: YEAST_OVERLAP.min, max: YEAST_OVERLAP.max })}
             onChange={(e) => {
               setPending(e.target.value);
               const n = Number(e.target.value);
@@ -181,7 +180,7 @@ export function YeastAssemblyPanel() {
               if (e.key === 'Enter') commitOverlap();
             }}
           />
-          bp or more
+          {t('bpOrMore')}
         </label>
         <label className="toggle">
           <input
@@ -191,7 +190,7 @@ export function YeastAssemblyPanel() {
               setCircular(e.target.checked);
             }}
           />
-          Circular product
+          {t('circular')}
         </label>
       </div>
 
@@ -199,28 +198,26 @@ export function YeastAssemblyPanel() {
         ingredients={ingredients}
         excluded={excluded}
         onToggle={toggle}
-        label="Documents in the yeast assembly"
+        label={t('yeastTube')}
       />
 
       {docs.length === 0 ? (
-        <p className="panel__note">Tick the documents to put in the tube.</p>
+        <p className="panel__note">{t('chooseParts')}</p>
       ) : assembly !== null ? (
         <AssemblyOrder
           assembly={assembly}
           circular={circular}
-          label="Yeast assembly order"
+          label={t('yeastOrder')}
           vectorIndex={assembly.vectorIndex}
           judge={yeastVerdict}
         />
       ) : (
         <>
-          <p className="panel__error">{result?.problem}</p>
+          <AssemblyProblemNote report={result} />
           {/* Only the dead-end errors: "Nothing to assemble" is also what a
               circular vector gets, and the designer refuses that too. */}
-          {result?.problem?.startsWith('Nothing follows') === true && (
-            <p className="panel__note panel__note--quiet">
-              An insert without the homology yet gets it from Design insert primers, below.
-            </p>
+          {result?.problemMessage?.key === 'noNext' && (
+            <p className="panel__note panel__note--quiet">{t('insertHint')}</p>
           )}
         </>
       )}
@@ -235,7 +232,7 @@ export function YeastAssemblyPanel() {
             className="panel__search"
             type="text"
             placeholder={assembly.product.name}
-            aria-label="Name of the yeast assembly product"
+            aria-label={t('yeastName')}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -245,13 +242,13 @@ export function YeastAssemblyPanel() {
             <button
               type="button"
               className="button button--primary button--small"
-              aria-label="Assemble in yeast"
-              data-tip="Open the product as a new document"
+              aria-label={t('yeastAssemble')}
+              data-tip={t('openTip')}
               onClick={() => {
                 assemble();
               }}
             >
-              Assemble
+              {t('assemble')}
             </button>
           </div>
         </div>

@@ -204,7 +204,7 @@ export function useViewShortcuts(): void {
         return;
       }
 
-      // Alt+0: the Bench, which sits before the documents Alt+1..9 count.
+      // Alt+0: open the Bench. Alt+1..9 select document tabs.
       if (on('bench')) {
         e.preventDefault();
         analytics.shortcut('alt+digit');

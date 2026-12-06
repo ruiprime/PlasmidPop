@@ -60,7 +60,7 @@ export function guideSections(pages: readonly IndexedPage[]): Section[] {
       if (b.kind === 'heading') {
         flush();
         const heading = plainText(b.children);
-        open = { heading, anchor: headingSlug(heading), text: [] };
+        open = { heading, anchor: b.anchor ?? headingSlug(heading), text: [] };
       } else {
         open ??= { heading: pageTitle, anchor: headingSlug(pageTitle), text: [] };
         open.text.push(blockText(b));

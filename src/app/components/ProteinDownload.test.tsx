@@ -50,7 +50,15 @@ function renderMenu(doc: SeqDocument): void {
   act(() => {
     editorStore.openDocument(doc, 'x.gb');
   });
-  render(<FileMenu doc={doc} onOpenFile={() => undefined} onCompare={() => undefined} />);
+  render(
+    <FileMenu
+      doc={doc}
+      onOpenFile={() => undefined}
+      onCompare={() => undefined}
+      onBrowseFiles={() => undefined}
+      onStorage={() => undefined}
+    />,
+  );
 }
 
 describe('protein FASTA downloads', () => {

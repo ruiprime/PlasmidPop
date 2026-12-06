@@ -766,8 +766,9 @@ export class PersistenceService {
 
   /**
    * Reopens the tabs that were open when the page was last closed, in the
-   * same order and with the same one in front (or the file list or the
-   * Bench, if that was showing). Documents no longer in storage are skipped.
+   * same order, including the Bench if it was in front. Older sessions may
+   * have had the retired Files tab selected. Bring an open document forward
+   * in that case. Documents no longer in storage are skipped.
    */
   async restoreLastSession(): Promise<boolean> {
     try {
@@ -809,7 +810,9 @@ export class PersistenceService {
       }
       if (opened.length === 0) return false;
       if (!bench) {
-        editorStore.activateDocument(last !== null && opened.includes(last) ? last : null);
+        editorStore.activateDocument(
+          last !== null && opened.includes(last) ? last : (opened[0] ?? null),
+        );
       }
       return true;
     } finally {
@@ -1130,7 +1133,7 @@ export class PersistenceService {
 
   /**
    * Removes the scratch documents past their lifetime (item 110), run when
-   * the app starts and when the Files page loads, not continuously. A
+   * the app starts and when stored files are browsed, not continuously. A
    * document in a tab, or one of the tabs to come back on the next load, is
    * never taken, nor one whose tab is still being written. Gives how many.
    */
@@ -1190,6 +1193,8 @@ export class PersistenceService {
   async renameStored(id: string, name: string): Promise<void> {
     if (editorStore.documentState(id) !== null) {
       editorStore.apply({ type: 'rename', name }, undefined, id);
+      // The dialog reads the stored summary as soon as this action resolves.
+      await this.autosave();
       return;
     }
     if (!(await this.repo.rename(id, name))) {

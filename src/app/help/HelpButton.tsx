@@ -6,7 +6,7 @@ import { HelpDialog } from './HelpDialog';
 import { onOpenGuide } from './openGuide';
 import './help.css';
 
-/** The "?" at the right end of the toolbar; opens the user guide. `?` anywhere outside a text field does too. */
+/** Opens the user guide from the toolbar or the question-mark shortcut. */
 export function HelpButton() {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
@@ -47,8 +47,7 @@ export function HelpButton() {
       <button
         ref={buttonRef}
         type="button"
-        className="help-button"
-        aria-label={t('help')}
+        className="toolbar__command"
         aria-haspopup="dialog"
         aria-expanded={open}
         data-tip={t('guideTip')}
@@ -57,7 +56,7 @@ export function HelpButton() {
           setOpen(true);
         }}
       >
-        ?
+        {t('help')}
       </button>
       {/* Keyed by the page so a second `openGuide` while the dialog is up
           opens that page rather than leaving the first one showing. */}

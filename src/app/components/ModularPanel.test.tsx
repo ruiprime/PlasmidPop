@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { SeqDocument } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { DEFAULT_BENCH, DESTINATION_TAG, NO_POSITION_TAG } from '../state/benchSettings';
 import { editorStore } from '../state/editorStore';
@@ -126,6 +127,20 @@ describe('ModularPanel (#214)', () => {
   it('reports a ring with a position missing', () => {
     setup([dest, pro1, term]);
     expect(screen.getByText(/Nothing follows Promoter \+ 5′UTR/)).toBeInTheDocument();
+    const language = getLanguagePreference();
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      expect(screen.getByText(/启动子 \+ 5′UTR 后没有可连接的位置/)).toBeInTheDocument();
+      const select = screen.getByLabelText('pro1 的位置');
+      expect(select).toHaveValue('');
+      expect(within(select).getByRole('option', { name: /自动检测：启动子/ })).toBeInTheDocument();
+    } finally {
+      act(() => {
+        setLanguagePreference(language);
+      });
+    }
   });
 
   it('imports a standard from a file and keeps it', async () => {

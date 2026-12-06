@@ -1,3 +1,4 @@
+import { type CloningMessage, type CloningProblemReport } from './cloningMessage';
 import { BLUNT_END, type SeqDocument, fragmentFromRange } from '../document';
 import { meltingTemperature } from '../primers/thermo';
 import { type DigestFragment } from './digest';
@@ -83,12 +84,10 @@ export interface GibsonWarning {
   readonly text: string;
 }
 
-export interface GibsonResult {
+export interface GibsonResult extends CloningProblemReport {
   readonly usable: readonly SeqDocument[];
   readonly dropped: readonly DroppedPart[];
   readonly assembly: GibsonAssembly | null;
-  /** What stopped it, in a sentence for the user; null when it worked. */
-  readonly problem: string | null;
 }
 
 export interface GibsonOptions {
@@ -203,7 +202,8 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
     else usable.push(doc);
   }
 
-  const fail = (problem: string): GibsonResult => ({
+  const fail = (problem: string, problemMessage: CloningMessage): GibsonResult => ({
+    problemMessage,
     usable,
     dropped,
     assembly: null,
@@ -212,10 +212,10 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
 
   const first = usable[0];
   if (first === undefined) {
-    return fail('Nothing to assemble: no part has two ends to join by.');
+    return fail('Nothing to assemble: no part has two ends to join by.', { key: 'noEnds' });
   }
   if (usable.length === 1 && !circular) {
-    return fail('One part and a linear product is not an assembly.');
+    return fail('One part and a linear product is not an assembly.', { key: 'oneLinear' });
   }
   // One part and a circular product is: a piece whose own two ends share
   // homology closes on itself, which is how a PCR product is circularised.
@@ -254,12 +254,24 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
           : terminalOverlap(c.sequence, seq, minOverlap, maxOverlap),
       }))
       .filter((m) => m.n > 0);
-  const ambiguous = (name: string, next: { c: Oriented }[], after: boolean): string => {
+  const ambiguous = (name: string, next: { c: Oriented }[], after: boolean): GibsonResult => {
     const names = [...new Set(next.map((m) => m.c.document.name))];
     const end = after ? 'The end' : 'The start';
     return names.length === 1
-      ? `${end} of ${name} matches ${names[0] ?? 'a part'} either way round, so the assembly is ambiguous.`
-      : `${end} of ${name} matches ${names.join(' and ')}, so the assembly is ambiguous. Every junction needs homology of its own.`;
+      ? fail(
+          `${end} of ${name} matches ${names[0] ?? 'a part'} either way round, so the assembly is ambiguous.`,
+          {
+            key: after ? 'ambiguousEnd' : 'ambiguousStart',
+            values: { name, other: names[0] ?? 'a part' },
+          },
+        )
+      : fail(
+          `${end} of ${name} matches ${names.join(' and ')}, so the assembly is ambiguous. Every junction needs homology of its own.`,
+          {
+            key: after ? 'multipleEnd' : 'multipleStart',
+            values: { name, others: names.join(', ') },
+          },
+        );
   };
 
   while (used.size < usable.length) {
@@ -267,7 +279,7 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
     const head = order[0];
     if (tail === undefined || head === undefined) break;
     const next = around(tail.sequence, true);
-    if (next.length > 1) return fail(ambiguous(tail.document.name, next, true));
+    if (next.length > 1) return ambiguous(tail.document.name, next, true);
     const forward = next[0];
     if (forward !== undefined) {
       joins.push(joinOf(tail.sequence.slice(tail.sequence.length - forward.n)));
@@ -281,7 +293,7 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
     // and only for a linear product.
     if (!circular) {
       const before = around(head.sequence, false);
-      if (before.length > 1) return fail(ambiguous(head.document.name, before, false));
+      if (before.length > 1) return ambiguous(head.document.name, before, false);
       const back = before[0];
       if (back !== undefined) {
         joins.unshift(joinOf(back.c.sequence.slice(back.c.sequence.length - back.n)));
@@ -292,12 +304,22 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
     }
     return fail(
       `Nothing follows ${tail.document.name}: no other part starts with its last ${minOverlap} bases or more. ${usable.length - used.size} of ${usable.length} parts were never reached.`,
+      {
+        key: 'noNext',
+        values: {
+          name: tail.document.name,
+          min: minOverlap,
+          left: usable.length - used.size,
+          total: usable.length,
+        },
+      },
     );
   }
 
   const last = order[order.length - 1];
   const start = order[0];
-  if (last === undefined || start === undefined) return fail('Nothing to assemble.');
+  if (last === undefined || start === undefined)
+    return fail('Nothing to assemble.', { key: 'noParts' });
   let closing = 0;
   if (circular) {
     // A part closing on itself shares its whole length with itself; the
@@ -307,6 +329,7 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
     if (closing === 0) {
       return fail(
         `The parts do not close into a circle: ${last.document.name} does not end in the bases ${start.document.name} starts with.`,
+        { key: 'openEnds', values: { last: last.document.name, first: start.document.name } },
       );
     }
     joins.push(joinOf(last.sequence.slice(last.sequence.length - closing)));
@@ -334,10 +357,12 @@ export function gibson(parts: readonly SeqDocument[], options: GibsonOptions = {
         const first = order[0]?.document.name ?? 'the first part';
         return fail(
           `All of ${part.document.name} matches the start of ${first}, so closing the circle would leave nothing of it in the product. Trim the repeated bases from ${part.document.name} to the overlap you want, or leave ${part.document.name} out.`,
+          { key: 'wholeOverlap', values: { name: part.document.name, first } },
         );
       }
       return fail(
         `${part.document.name} is shorter than the homology at its two ends, so there would be nothing left of it in the product.`,
+        { key: 'endsTooLong', values: { name: part.document.name } },
       );
     }
     const piece = fragmentFromRange(part.document, range);

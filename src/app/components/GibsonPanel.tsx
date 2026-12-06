@@ -1,7 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 
 import { gibson, recordGibson } from '@/core';
 
+import { AssemblyProblemNote } from './AssemblyProblemNote';
+import { methodMessage } from './methodMessage';
 import { analytics } from '../analytics';
 import { FIXED_BY, cloneCheckFromParts, longestPart, openCloneCheck } from '../cloneCheck';
 import { GIBSON_OVERLAPS } from '../state/benchSettings';
@@ -22,6 +25,7 @@ import { useTube } from './tube';
  * found and what each junction is made of.
  */
 export function GibsonPanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   const { documents, shelf, bench } = useEditorState();
   const { minOverlap, circular, name } = bench.gibson;
   const excluded = useMemo(() => new Set(bench.gibson.excluded), [bench.gibson.excluded]);
@@ -62,7 +66,7 @@ export function GibsonPanel() {
       ...(trimmed === '' ? {} : { name: trimmed }),
     });
     if (run.assembly === null) {
-      editorStore.fail(run.problem ?? 'The parts do not assemble.');
+      editorStore.fail(methodMessage(t, run.problem ?? t('notAssembled'), run.problemMessage));
       return;
     }
     analytics.track('cloning', 'gibson');
@@ -92,12 +96,7 @@ export function GibsonPanel() {
   };
 
   if (ingredients.length === 0) {
-    return (
-      <p className="panel__note">
-        Open the linearised vector and the inserts, each ending in the bases the next one starts
-        with, or shelve the pieces from a digest in the Cloning tab.
-      </p>
-    );
+    return <p className="panel__note">{t('empty')}</p>;
   }
 
   const assembly = result?.assembly ?? null;
@@ -117,18 +116,18 @@ export function GibsonPanel() {
       />
       <div className="panel__controls">
         <label className="panel__field">
-          <span>Overlap</span>
+          <span>{t('overlap')}</span>
           <select
             className="panel__select"
             value={minOverlap}
-            data-tip="The shortest homology to accept at a junction"
+            data-tip={t('overlapTip')}
             onChange={(e) => {
               setMinOverlap(Number(e.target.value));
             }}
           >
             {GIBSON_OVERLAPS.map((n) => (
               <option key={n} value={n}>
-                {n} bp or more
+                {t('atLeast', { length: n })}
               </option>
             ))}
           </select>
@@ -141,7 +140,7 @@ export function GibsonPanel() {
               setCircular(e.target.checked);
             }}
           />
-          Circular product
+          {t('circular')}
         </label>
       </div>
 
@@ -149,20 +148,20 @@ export function GibsonPanel() {
         ingredients={ingredients}
         excluded={excluded}
         onToggle={toggle}
-        label="Documents in the Gibson"
+        label={t('gibsonTube')}
       />
 
       {docs.length === 0 ? (
-        <p className="panel__note">Tick the documents to put in the tube.</p>
+        <p className="panel__note">{t('chooseParts')}</p>
       ) : assembly !== null ? (
         <AssemblyOrder
           assembly={assembly}
           circular={circular}
-          label="Gibson assembly order"
+          label={t('gibsonOrder')}
           judge={gibsonVerdict}
         />
       ) : (
-        <p className="panel__error">{result?.problem}</p>
+        <AssemblyProblemNote report={result} />
       )}
 
       {result !== null && result.dropped.length > 0 && (
@@ -175,7 +174,7 @@ export function GibsonPanel() {
             className="panel__search"
             type="text"
             placeholder={assembly.product.name}
-            aria-label="Name of the Gibson product"
+            aria-label={t('gibsonName')}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -185,13 +184,13 @@ export function GibsonPanel() {
             <button
               type="button"
               className="button button--primary button--small"
-              aria-label="Assemble by Gibson"
-              data-tip="Open the product as a new document"
+              aria-label={t('gibsonAssemble')}
+              data-tip={t('openTip')}
               onClick={() => {
                 assemble();
               }}
             >
-              Assemble
+              {t('assemble')}
             </button>
           </div>
         </div>

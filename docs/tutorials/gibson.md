@@ -14,7 +14,7 @@
    > [!WARNING]
    > If instead you see extra tabs, close them: the Gibson panel takes every open tab into the tube.
 
-3. Click the **Bench** tab.
+3. Choose **File ▸ Bench**.
 
 4. At the top of the middle column, click **Gibson**.
 
@@ -91,7 +91,7 @@
 
 2. Choose **File ▸ Open** and select `GB-bad-Insert2.gb`.
 
-3. Click the **Bench** tab, then **Gibson**.
+3. Choose **File ▸ Bench**, then **Gibson**.
 
 4. Untick `GB-Insert2`, so the bad one replaces it.
 

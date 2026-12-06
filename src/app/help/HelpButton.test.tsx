@@ -11,7 +11,9 @@ describe('HelpButton', () => {
   it('opens the guide on the first page and lists every page', () => {
     render(<HelpButton />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    const help = screen.getByRole('button', { name: 'Help' });
+    expect(help).toHaveTextContent('Help');
+    fireEvent.click(help);
     const dialog = screen.getByRole('dialog', { name: 'PlasmidPop guide' });
     expect(dialog).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Guide pages' });

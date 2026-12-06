@@ -14,21 +14,22 @@ is the basics the other tutorials build on.
 
 The tutorials come with [synthetic sample files](sample-files.md): invented
 sequences, no catalogue or database records. Download the ones a tutorial names.
-Either drag them onto the PlasmidPop window, or use **File ▸ Open** and select
-several at once. Each opens in a tab of its own; **File ▸ Show files** (the
-**Files** tab) lists them. Open only what an exercise names, in the order it
-names, and close the rest.
+Either drag them onto the PlasmidPop window, or use **File ▸ Open file…** and
+select several at once. Each opens in a tab of its own. To return to a sample
+you closed, choose its name under **File ▸ Recent files**. Open only what an
+exercise names, in the order it names, and close the rest.
 
 > [!WARNING]
 > The Golden Gate panel puts every open tab in the tube, so close the tabs an exercise does not name.
 
 ## What the Bench is
 
-The Bench is a tab beside **Files** in the tab strip, where cloning is
-simulated. It has three columns: the **shelf** of parts on the left, the
+Choose **File ▸ Bench**. On a wide screen you see three columns: the
+**shelf** of parts on the left, the
 **reaction** in the middle (**Ligation**, **Golden Gate** and the others,
 picked at the top), and **what it makes** on the right once the parts go
-together, with a check digest. A product opens as a document of its own. The
+together, with a check digest. On a phone, scroll down through those sections
+in the same order. A product opens as a document of its own. The
 [Bench](../guide/12-cloning.md#the-bench) page of the user guide is the
 reference.
 

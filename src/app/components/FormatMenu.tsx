@@ -19,7 +19,6 @@ import { useEditorState } from '../state/useEditorStore';
 import { type Choice, SegmentedChoices } from './SegmentedChoices';
 import { useAltKey, useBindingLabel } from './useAltKey';
 import { useMenu } from './useMenu';
-import { ToolbarContent } from './ToolbarIcon';
 
 const SIZE_LABELS: Readonly<Record<FontSize, string>> = {
   11: 'small',
@@ -361,7 +360,7 @@ export function FormatMenu() {
   const isProtein = history?.present.isProtein === true;
   // Every item leaves the menu open: the point is to try a size or a row
   // width and see the view change behind it. Escape or a click outside closes.
-  const { open, toggle, ref } = useMenu();
+  const { open, toggle, ref } = useMenu({ closeOnFocusOutside: true });
   // Alt+O opens it with its first item focused, so Tab walks the items (#34).
   const focusFirst = useRef(false);
   useAltKey('format-menu', () => {
@@ -381,7 +380,7 @@ export function FormatMenu() {
     <div className="menu" ref={ref}>
       <button
         type="button"
-        className="button"
+        className="toolbar__command"
         aria-label={t('format')}
         aria-keyshortcuts={key}
         data-tip={[
@@ -395,17 +394,11 @@ export function FormatMenu() {
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon="format">{t('format')}</ToolbarContent>
-        {notes.map((note) => (
-          <span key={note} className="menu__group-note toolbar__label">
-            {' '}
-            · {note}
-          </span>
-        ))}{' '}
-        <span className="button__caret">▾</span>
+        {t('format')}
       </button>
       {open && (
         <div className="menu__list menu__list--settings" role="menu" aria-label={f('formatLayout')}>
+          {notes.length > 0 && <p className="menu__group-label">{notes.join(f('separator'))}</p>}
           <p className="menu__group-label">{f('seqView')}</p>
           <Choices
             label={f('textSize')}

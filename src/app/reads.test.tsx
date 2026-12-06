@@ -161,7 +161,15 @@ describe('sequencing reads in the app', () => {
         return 'blob:x';
       });
       vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-      render(<FileMenu doc={read} onOpenFile={() => undefined} onCompare={() => undefined} />);
+      render(
+        <FileMenu
+          doc={read}
+          onOpenFile={() => undefined}
+          onCompare={() => undefined}
+          onBrowseFiles={() => undefined}
+          onStorage={() => undefined}
+        />,
+      );
       openMenu();
       const exportItem = item();
       expect(exportItem).toBeEnabled();
@@ -180,7 +188,15 @@ describe('sequencing reads in the app', () => {
       act(() => {
         editorStore.openDocument(plain, 'p.gb');
       });
-      render(<FileMenu doc={plain} onOpenFile={() => undefined} onCompare={() => undefined} />);
+      render(
+        <FileMenu
+          doc={plain}
+          onOpenFile={() => undefined}
+          onCompare={() => undefined}
+          onBrowseFiles={() => undefined}
+          onStorage={() => undefined}
+        />,
+      );
       openMenu();
       expect(item()).toBeNull();
     });
@@ -192,7 +208,13 @@ describe('sequencing reads in the app', () => {
       });
       const edited = editorStore.document ?? read;
       const view = render(
-        <FileMenu doc={edited} onOpenFile={() => undefined} onCompare={() => undefined} />,
+        <FileMenu
+          doc={edited}
+          onOpenFile={() => undefined}
+          onCompare={() => undefined}
+          onBrowseFiles={() => undefined}
+          onStorage={() => undefined}
+        />,
       );
       openMenu();
       expect(item()).toBeDisabled();
@@ -205,6 +227,8 @@ describe('sequencing reads in the app', () => {
           doc={editorStore.document ?? read}
           onOpenFile={() => undefined}
           onCompare={() => undefined}
+          onBrowseFiles={() => undefined}
+          onStorage={() => undefined}
         />,
       );
       expect(item()).toBeEnabled();

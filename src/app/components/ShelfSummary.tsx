@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { useEditorState } from '../state/useEditorStore';
 
 /**
@@ -6,14 +8,15 @@ import { useEditorState } from '../state/useEditorStore';
  * to the Bench, where it is arranged and joined. A fragment added here is seen landing in the count.
  */
 export function ShelfSummary() {
+  const { t } = useTranslation('bench', { keyPrefix: 'shelf' });
   const { shelf } = useEditorState();
   const total = shelf.reduce((n, p) => n + p.fragment.sequence.length, 0);
   return (
     <div className="panel__section shelf-summary">
       <p className="panel__note">
         {shelf.length === 0
-          ? 'The shelf is empty. Fragments and PCR products put on it are joined on the Bench.'
-          : `The shelf holds ${shelf.length === 1 ? '1 part' : `${String(shelf.length)} parts`}, ${total.toLocaleString()} bp.`}
+          ? t('summaryEmpty')
+          : t('summary', { parts: t('count', { count: shelf.length, total }) })}
       </p>
     </div>
   );

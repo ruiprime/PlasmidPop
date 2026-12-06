@@ -8,13 +8,20 @@
  * Since item 49 they are in two places. The digest, PCR and Mutate stay in
  * the sidebar's Cloning tab: they are about the document in front of you and
  * draw on its views, which share one preview channel, so one at a time. The
- * reactions that join parts from several documents are on the Bench, a tab
- * of their own.
+ * reactions that join parts from several documents are on the Bench.
  */
 export type SidebarReaction = 'digest' | 'pcr' | 'mutagenesis';
 
-export type BenchReaction =
-  'ligation' | 'golden-gate' | 'modular' | 'gibson' | 'soe' | 'gateway' | 'yeast';
+export const BENCH_REACTIONS = [
+  'ligation',
+  'golden-gate',
+  'modular',
+  'gibson',
+  'soe',
+  'gateway',
+  'yeast',
+] as const;
+export type BenchReaction = (typeof BENCH_REACTIONS)[number];
 
 export type CloningReaction = SidebarReaction | BenchReaction;
 
@@ -47,44 +54,10 @@ export const SIDEBAR_REACTIONS: readonly ReactionOption<SidebarReaction>[] = [
   },
 ];
 
-export const BENCH_REACTIONS: readonly ReactionOption<BenchReaction>[] = [
-  {
-    value: 'ligation',
-    label: 'Ligation',
-    title: 'Join fragments you have collected, by their overhangs',
-  },
-  {
-    value: 'golden-gate',
-    label: 'Golden Gate',
-    title: 'One Type IIS enzyme, every part in one tube',
-  },
-  {
-    value: 'modular',
-    label: 'Modular',
-    title: 'MoClo, YTK and other standards: one part per position, every combination',
-  },
-  { value: 'gibson', label: 'Gibson', title: 'No enzyme: parts that end in each other' },
-  {
-    value: 'soe',
-    label: 'Overlap PCR',
-    title: 'Fuse fragments by PCR, with primers whose tails overlap the neighbour (SOE)',
-  },
-  {
-    value: 'gateway',
-    label: 'Gateway',
-    title: 'BP and LR recombination between the att sites two plasmids annotate',
-  },
-  {
-    value: 'yeast',
-    label: 'Yeast assembly',
-    title: 'Join parts in S. cerevisiae by homologous recombination (TAR, gap repair)',
-  },
-];
-
 export function isSidebarReaction(v: unknown): v is SidebarReaction {
   return SIDEBAR_REACTIONS.some((o) => o.value === v);
 }
 
 export function isBenchReaction(v: unknown): v is BenchReaction {
-  return BENCH_REACTIONS.some((o) => o.value === v);
+  return BENCH_REACTIONS.some((reaction) => reaction === v);
 }

@@ -71,14 +71,14 @@ describe('PersistenceService', () => {
       third,
     ]);
     expect(editorStore.getState().documentId).toBe(second);
-    // A missing document is skipped; the file list comes back as the file list.
+    // A legacy session on the retired Files tab selects its first surviving document.
     editorStore.showFiles();
     await service.autosave();
     await repo.remove(third);
     editorStore.closeAllDocuments();
     expect(await service.restoreLastSession()).toBe(true);
     expect(editorStore.getState().documents.map((d) => d.documentId)).toEqual([first, second]);
-    expect(editorStore.document).toBeNull();
+    expect(editorStore.getState().documentId).toBe(first);
     editorStore.closeDocument(second);
     await repo.remove(second);
     editorStore.activateDocument(first);
@@ -105,6 +105,7 @@ describe('PersistenceService', () => {
       'pOther.gb',
     );
     await service.renameStored(first, 'pKeep renamed');
+    expect((await service.listStored()).find((d) => d.id === first)?.name).toBe('pKeep renamed');
     expect(editorStore.document?.name).toBe('pOther');
     expect(editorStore.documentState(first)?.history.present.name).toBe('pKeep renamed');
     editorStore.undo(); // the front tab has nothing to undo

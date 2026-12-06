@@ -30,7 +30,6 @@ import { SaveReviewDialog } from './components/SaveReviewDialog';
 import { InexactNotice } from './components/InexactNotice';
 import { ReadNotice } from './components/ReadNotice';
 import { ShareNotice } from './components/ShareNotice';
-import { BackupNotice } from './components/BackupNotice';
 import { RemovalNotice } from './components/RemovalNotice';
 import { StorageNotice } from './components/StorageNotice';
 import { Sidebar } from './components/Sidebar';
@@ -89,6 +88,10 @@ const WORKSPACES: Readonly<
   crispr: { label: 'crisprWorkspaceName', View: CrisprWorkspace },
   enzymes: { label: 'enzymeWorkspaceName', View: EnzymeWorkspace },
 };
+
+function focusBench(workspace: HTMLElement | null): void {
+  workspace?.focus({ preventScroll: true });
+}
 
 export function App() {
   const { t } = useTranslation('common');
@@ -174,8 +177,13 @@ export function App() {
       <Toolbar doc={doc} />
       <DocumentTabs />
       <OpenErrorBanner />
-      {front === 'bench' && !phone ? (
-        <main className="app__main app__main--bench">
+      {front === 'bench' ? (
+        <main
+          className="app__main app__main--bench"
+          ref={focusBench}
+          aria-label={t('cloningBench')}
+          tabIndex={-1}
+        >
           <Bench />
         </main>
       ) : doc === null ? (
@@ -201,7 +209,6 @@ export function App() {
               <ReadNotice />
               <InexactNotice />
               <StorageNotice />
-              <BackupNotice />
               <PhoneShell doc={doc} />
             </div>
           )}
@@ -258,7 +265,6 @@ export function App() {
             <ReadNotice />
             <InexactNotice />
             <StorageNotice />
-            <BackupNotice />
             <EditBar doc={doc} />
             {findOpen && <FindBar doc={doc} />}
             <div

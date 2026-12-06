@@ -26,7 +26,7 @@ Before you click anything, close every tab you do not need. The att sites in the
    > [!NOTE]
    > You see `attP1` and `attP2` in its **Features** list, on either side of `ccdB`.
 
-5. Click the **Bench** tab.
+5. Choose **File ▸ Bench**.
 
 6. Click **Gateway** at the top of the middle column.
 
@@ -75,7 +75,7 @@ Before you click anything, close every tab you do not need. The att sites in the
 
 ## Exercise 2 of 3: the LR reaction, an entry clone into a destination vector
 
-1. Click the **Bench** tab.
+1. Choose **File ▸ Bench**.
 
 2. Click **Gateway**, then click **LR**.
 
@@ -102,7 +102,7 @@ Before you click anything, close every tab you do not need. The att sites in the
    > [!NOTE]
    > You see a new tab, `GW-Insert × GW-pDONR BP × GW-pDEST LR byproduct`, 1,698 bp, with `ccdB`, `CmR`, `KanR`, `ori`, `attP1` and `attP2`.
 
-7. Click the **Bench** tab.
+7. Choose **File ▸ Bench**.
 
 8. Click **Open clone**.
 
@@ -129,7 +129,7 @@ Two ways for a reaction to fail before it starts. `GW-bad-pDEST.gb` is `GW-pDEST
 
 1. Choose **File ▸ Open** and select `GW-bad-pDEST.gb`.
 
-2. Click the **Bench** tab.
+2. Choose **File ▸ Bench**.
 
 3. Click **Gateway**, then click **LR**.
 

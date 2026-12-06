@@ -71,7 +71,8 @@ afterEach(() => {
 
 /** Opens the dialog on the accession search (the last mode used is remembered across tests). */
 function openDialog(): void {
-  fireEvent.click(screen.getByRole('button', { name: 'From NCBI…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'File' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Open from NCBI…' }));
   fireEvent.click(screen.getByRole('button', { name: 'Accession' }));
 }
 

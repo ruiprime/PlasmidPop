@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   type DocumentDiff,
   type Range,
@@ -22,10 +23,14 @@ export const EDITS_BASELINE_LABELS: Readonly<Record<EditsBaseline, string>> = {
 };
 
 /** What a baseline is called for the document in front, naming what it was compared with. */
-export function editsBaselineLabel(baseline: EditsBaseline, comparedName: string | null): string {
+export function editsBaselineLabel(
+  baseline: EditsBaseline,
+  comparedName: string | null,
+  t?: TFunction<'common'>,
+): string {
   return baseline === 'compared' && comparedName !== null
-    ? `Compared with ${comparedName}`
-    : EDITS_BASELINE_LABELS[baseline];
+    ? (t?.('revision.comparedWith', { name: comparedName }) ?? `Compared with ${comparedName}`)
+    : (t?.(`revision.${baseline}`) ?? EDITS_BASELINE_LABELS[baseline]);
 }
 
 function count(n: number, unit: string, plural = `${unit}s`): string {
@@ -37,22 +42,38 @@ function count(n: number, unit: string, plural = `${unit}s`): string {
  * the toolbar's tooltip and the foot of the Edits menu. Empty when nothing
  * is marked, so callers can fall back to "no changes".
  */
-export function describeEditDiff(diff: DocumentDiff | null): string {
+export function describeEditDiff(diff: DocumentDiff | null, t?: TFunction<'common'>): string {
   if (diff === null) return '';
   const parts: string[] = [];
   // Past the point where the two versions can be compared base by base
   // (a moved origin, a reverse complement, a very long session) the marks
   // cover the whole stretch that differs; say so rather than quote a tally
   // that reads as if every base had been retyped.
-  if (diff.reversed) parts.push('turned over');
-  if (diff.coarse) parts.push('too different to follow in detail');
-  if (diff.basesInserted > 0) parts.push(`+${count(diff.basesInserted, 'bp', 'bp')}`);
-  if (diff.basesChanged > 0) parts.push(`${count(diff.basesChanged, 'bp', 'bp')} changed`);
-  if (diff.basesDeleted > 0) parts.push(`${MINUS}${count(diff.basesDeleted, 'bp', 'bp')}`);
+  if (diff.reversed) parts.push(t?.('revision.reversed') ?? 'turned over');
+  if (diff.coarse) parts.push(t?.('revision.coarse') ?? 'too different to follow in detail');
+  if (diff.basesInserted > 0)
+    parts.push(
+      t?.('revision.inserted', { count: diff.basesInserted }) ??
+        `+${count(diff.basesInserted, 'bp', 'bp')}`,
+    );
+  if (diff.basesChanged > 0)
+    parts.push(
+      t?.('revision.changed', { count: diff.basesChanged }) ??
+        `${count(diff.basesChanged, 'bp', 'bp')} changed`,
+    );
+  if (diff.basesDeleted > 0)
+    parts.push(
+      t?.('revision.deleted', { count: diff.basesDeleted }) ??
+        `${MINUS}${count(diff.basesDeleted, 'bp', 'bp')}`,
+    );
   const features = diff.featuresAdded.size + diff.featuresChanged.size;
-  if (features > 0) parts.push(count(features, 'feature'));
+  if (features > 0)
+    parts.push(t?.('revision.features', { count: features }) ?? count(features, 'feature'));
   if (diff.featuresRemoved.size > 0)
-    parts.push(`${MINUS}${count(diff.featuresRemoved.size, 'feature')}`);
+    parts.push(
+      t?.('revision.removed', { count: diff.featuresRemoved.size }) ??
+        `${MINUS}${count(diff.featuresRemoved.size, 'feature')}`,
+    );
   return parts.join(' · ');
 }
 
@@ -98,12 +119,17 @@ export function topologyNote(topologyWas: Topology, comparedName: string | null)
 }
 
 /** The rename and topology parts of the Edits tally — `renamed · made circular`. */
-export function describeIdentityChange(change: IdentityChange | null): string {
+export function describeIdentityChange(
+  change: IdentityChange | null,
+  t?: TFunction<'common'>,
+): string {
   if (change === null) return '';
   const parts: string[] = [];
-  if (change.nameWas !== null) parts.push('renamed');
-  if (change.topologyWas !== null)
-    parts.push(`made ${change.topologyWas === 'circular' ? 'linear' : 'circular'}`);
+  if (change.nameWas !== null) parts.push(t?.('revision.renamed') ?? 'renamed');
+  if (change.topologyWas !== null) {
+    const shape = change.topologyWas === 'circular' ? 'linear' : 'circular';
+    parts.push(t?.(`revision.${shape}`) ?? `made ${shape}`);
+  }
   return parts.join(' · ');
 }
 

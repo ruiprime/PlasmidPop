@@ -11,6 +11,7 @@ import {
   flipFragment,
   rangeSegment,
 } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { editorStore } from '../state/editorStore';
 import { AssemblyWarnings } from './AssemblyWarnings';
@@ -404,6 +405,40 @@ describe('ShelfPanel', () => {
     act(() => {
       editorStore.clearShelf();
     });
+  });
+
+  it('switches the open shelf and ligation panel to Chinese without losing the draft', () => {
+    const language = getLanguagePreference();
+    putOnShelf([VECTOR, INSERT]);
+    render(
+      <>
+        <ShelfPanel />
+        <LigationPanel />
+      </>,
+    );
+    const typed = '我的产物 / pFinal';
+    const field = screen.getByRole('textbox', { name: 'Name of the assembled document' });
+    fireEvent.change(field, { target: { value: typed } });
+    const shelf = editorStore.getState().shelf;
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      expect(screen.getByRole('list', { name: '暂存架' })).toHaveTextContent('pUC EcoRI fragment');
+      expect(screen.getByRole('button', { name: '翻转第 1 个片段' })).toBeEnabled();
+      expect(
+        within(screen.getByRole('list', { name: '连接顺序' })).getByRole('listitem', {
+          name: /^连接处：.*末端，兼容$/,
+        }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: '组装产物文档名称' })).toHaveValue(typed);
+      expect(editorStore.getState().shelf).toBe(shelf);
+    } finally {
+      act(() => {
+        setLanguagePreference(language);
+      });
+      fireEvent.change(field, { target: { value: '' } });
+    }
   });
 
   it('says what is on the shelf, and nothing about an empty one', () => {

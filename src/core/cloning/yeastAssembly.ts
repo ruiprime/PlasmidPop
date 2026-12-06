@@ -1,3 +1,4 @@
+import { type CloningMessage } from './cloningMessage';
 import { UNMETHYLATED_HOST } from '../analysis/methylation';
 import { type SeqDocument } from '../document';
 import { type Feature, createFeature, rangeSegment } from '../features';
@@ -96,19 +97,31 @@ export function yeastAssembly(
   const result = gibson(parts, { ...rest, kit: 'yeast' });
   const { usable, dropped } = result;
   const assembly = result.assembly;
-  if (assembly === null) return { usable, dropped, assembly: null, problem: result.problem };
+  if (assembly === null) return { ...result, assembly: null };
 
-  const fail = (problem: string): YeastResult => ({ usable, dropped, assembly: null, problem });
+  const fail = (problem: string, problemMessage: CloningMessage): YeastResult => ({
+    usable,
+    dropped,
+    assembly: null,
+    problem,
+    problemMessage,
+  });
   let vectorIndex: number | null = null;
   if (vector !== null) {
     const gone = dropped.find((d) => d.document === vector);
     if (gone !== undefined) {
       const min = clampYeastOverlap(options.minOverlap ?? YEAST_OVERLAP.default);
-      return fail(`The vector ${vector.name} ${describeGibsonDropped(gone, min)}.`);
+      return fail(`The vector ${vector.name} ${describeGibsonDropped(gone, min)}.`, {
+        key: gone.reason === 'circular' ? 'droppedVectorCircular' : 'droppedVectorShort',
+        values: { name: vector.name, min },
+      });
     }
     vectorIndex = indexOfPart(assembly, vector);
     if (vectorIndex === null) {
-      return fail(`The vector ${vector.name} is not one of the parts.`);
+      return fail(`The vector ${vector.name} is not one of the parts.`, {
+        key: 'vectorAbsent',
+        values: { name: vector.name },
+      });
     }
   }
 

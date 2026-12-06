@@ -1,3 +1,4 @@
+import { type CloningMessage, type CloningProblemReport } from './cloningMessage';
 import { type SeqDocument } from '../document';
 import { meltingTemperature } from '../primers/thermo';
 import { type Range } from '../range';
@@ -49,7 +50,7 @@ export interface OverlapPrimer {
   readonly tm: number;
 }
 
-export interface OverlapDesign {
+export interface OverlapDesign extends CloningProblemReport {
   readonly kit: OverlapKit;
   readonly forward: OverlapPrimer;
   readonly reverse: OverlapPrimer;
@@ -58,7 +59,6 @@ export interface OverlapDesign {
   /** The circle it and the vector make, which is the point of the design. */
   readonly product: SeqDocument | null;
   readonly warnings: readonly string[];
-  readonly problem: string | null;
 }
 
 export interface OverlapOptions {
@@ -130,11 +130,28 @@ export function homologyVectorProblem(
   kit: OverlapKit,
   overlap: number = KIT_OVERLAP[kit],
 ): string | null {
+  return homologyVectorIssue(vector, kit, overlap)?.problem ?? null;
+}
+
+export function homologyVectorIssue(
+  vector: SeqDocument,
+  kit: OverlapKit,
+  overlap: number,
+): { problem: string; problemMessage: CloningMessage } | null {
   if (vector.isCircular) {
-    return `${vector.name} is circular, so it has no ends for the tails to match. Digest it, or amplify it by inverse PCR, first.`;
+    return {
+      problem: `${vector.name} is circular, so it has no ends for the tails to match. Digest it, or amplify it by inverse PCR, first.`,
+      problemMessage: { key: 'vectorCircular', values: { name: vector.name } },
+    };
   }
   if (vector.length < overlap) {
-    return `${vector.name} is shorter than the ${overlap} bases of homology ${KIT_NAMES[kit]} asks for.`;
+    return {
+      problem: `${vector.name} is shorter than the ${overlap} bases of homology ${KIT_NAMES[kit]} asks for.`,
+      problemMessage: {
+        key: 'vectorShort',
+        values: { name: vector.name, length: overlap, kit: KIT_NAMES[kit] },
+      },
+    };
   }
   return null;
 }
@@ -158,7 +175,8 @@ export function designOverlapPrimers(
   const opts = { ...OVERLAP_DEFAULTS, ...options };
   const overlap = KIT_OVERLAP[kit];
   const empty: OverlapPrimer = { sequence: '', tail: '', annealLength: 0, tm: NaN };
-  const fail = (problem: string): OverlapDesign => ({
+  const fail = (problem: string, problemMessage: CloningMessage): OverlapDesign => ({
+    problemMessage,
     kit,
     forward: empty,
     reverse: empty,
@@ -168,12 +186,16 @@ export function designOverlapPrimers(
     problem,
   });
 
-  const unfit = homologyVectorProblem(vector, kit, overlap);
-  if (unfit !== null) return fail(unfit);
+  const unfit = homologyVectorIssue(vector, kit, overlap);
+  if (unfit !== null) return fail(unfit.problem, unfit.problemMessage);
   const insert = template.subsequence(region);
   if (insert.length < opts.minAnneal * 2) {
     return fail(
       `The selected ${insert.length.toLocaleString()} bp is too short to amplify: a primer needs ${opts.minAnneal} bases at each end.`,
+      {
+        key: 'shortSelection',
+        values: { length: insert.length.toLocaleString(), min: opts.minAnneal },
+      },
     );
   }
 
@@ -218,6 +240,7 @@ export function designOverlapPrimers(
       reverse,
       amplicon: amplicon.document,
       product: null,
+      problemMessage: assembly.problemMessage,
       problem: assembly.problem ?? 'The amplicon and the vector do not close into a circle.',
       warnings: [],
     };

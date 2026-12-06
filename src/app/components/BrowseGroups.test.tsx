@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { type DocumentSummary } from '@/storage';
 
 import { persistence } from '../state/persistence';
-import { EmptyState } from './EmptyState';
+import { StoredFilesDialog } from './StoredFilesDialog';
 
 function made(id: string, parent: string): DocumentSummary {
   return {
@@ -36,10 +36,7 @@ async function settle(): Promise<void> {
 async function browse(): Promise<HTMLElement> {
   vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
   vi.spyOn(persistence, 'listStored').mockResolvedValue([made('p1', 'A'), made('p2', 'A')]);
-  render(<EmptyState />);
-  await act(() => Promise.resolve());
-  await act(() => Promise.resolve());
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
+  render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
   await settle();
   return screen.getByRole('dialog', { name: 'All files' });
 }

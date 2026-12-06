@@ -14,7 +14,7 @@ Before you click anything, close every tab you do not need: the panel lets you c
    > [!WARNING]
    > If instead you see other tabs, close them: the panel would offer them as fragments.
 
-2. Click the **Bench** tab.
+2. Choose **File ▸ Bench**.
 
 3. Click **Overlap PCR** at the top of the middle column.
 
@@ -120,7 +120,7 @@ Before you click anything, close every tab you do not need: the panel lets you c
 
 1. Choose **File ▸ Open** and select `OE-bad-Tag.gb`. Leave the others open.
 
-2. Click the **Bench** tab.
+2. Choose **File ▸ Bench**.
 
 3. Click **Overlap PCR**.
 

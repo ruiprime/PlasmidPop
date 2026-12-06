@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { type Ingredient } from './tube';
 
 /**
@@ -19,6 +20,7 @@ export function PartsTube({
   readonly onToggle: (id: string) => void;
   readonly label: string;
 }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   return (
     <ul className="gg__parts" aria-label={label}>
       {ingredients.map((i) => (
@@ -35,7 +37,11 @@ export function PartsTube({
           </label>
           {/* Outside the label, so the tick box is named by the part alone
               and a test (or a screen reader) asks for it by name. */}
-          <span className="gg__detail">{i.detail}</span>
+          <span className="gg__detail">
+            {i.fragment === undefined
+              ? i.detail
+              : t('shelfLength', { length: i.fragment.sequence.length })}
+          </span>
         </li>
       ))}
     </ul>

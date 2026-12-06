@@ -365,8 +365,7 @@ a single file over 64 MB inside one is skipped. Detect features on open
 
 ## Opening a record from NCBI
 
-**File ▸ Open from NCBI…** (or **From NCBI…** in the toolbar when nothing is
-open) fetches a gene by its name, or a GenBank record by its accession
+**File ▸ Open from NCBI…** fetches a gene by its name, or a GenBank record by its accession
 number, so a published plasmid, gene or protein opens without downloading
 it first. The dialog opens on **Gene** (or on whichever of the two you used
 last); **Accession** at the top switches to an accession.
@@ -380,7 +379,7 @@ last); **Accession** at the top switches to an accession.
    you had downloaded it from NCBI and opened the file: every feature, the
    references and the comments. The tab takes the name on the record's LOCUS
    line, as it would from the file — `L09137` opens as `SYNPUC19CV` — and
-   **Recent files** lists it as from `L09137.gb`. Click the name in the
+   **Browse all files…** lists it as from `L09137.gb`. Click the name in the
    toolbar to rename it. Opening the same accession again goes to its tab.
 
 - **Several at once**: separate them with spaces or commas (up to 20). Each
@@ -390,7 +389,7 @@ last); **Accession** at the top switches to an accession.
   the dialog.
 - **Proteins** (`NP_000509`, `XP_…`, `WP_…`, or a GenBank protein id such
   as `AAA12345`) come from NCBI's protein database as GenPept and open as
-  [protein documents](16-proteins.md), their tab listed in **Recent files**
+  [protein documents](16-proteins.md), listed in **Browse all files…**
   as from `NP_000509.gp`. Nucleotide and protein accessions can be mixed in
   one list: PlasmidPop then sends two requests, one to each database, and
   opens the nucleotide records first. If one of the two fails, the records
@@ -450,7 +449,7 @@ alias instead of its accession.
 4. Press **Open**. Where NCBI has a curated RefSeqGene record for the gene
    (an `NG_` accession — most human genes), the window is cut from that;
    otherwise it is fetched as a stretch of the chromosome (`NC_`). Either
-   way the tab is named after the gene, **Recent files** lists it as
+   way the tab is named after the gene, **Browse all files…** lists it as
    `TP53_NC_000017.11:7667421-7688490.gb`, and the ACCESSION line keeps the
    record and range.
 
@@ -518,9 +517,9 @@ nothing has been typed into gives its tab up to the next file you open.
   included; the work stays in this browser either way. The **×** on a tab and
   `Alt+W` close without asking.
   The menus have no keyboard shortcut of their own beyond `Alt+W`.
-- The **Files** tab at the left is the start screen with the recent files;
-  the logo and **File ▸ Show files** go there too. The other tabs stay open
-  behind it, and entries that are open in a tab are marked **open**.
+- Use **File ▸ Recent files** to reopen a document or switch to one that
+  already has a tab. **Browse all files…** in the same submenu opens a
+  searchable list over your current view.
 - A tab in _italics_ is an [unkept document](#unkept-documents): something
   the program made for you, which is removed after a while unless you keep it.
 - **+** at the right of the strip starts a new sequence, like **New**.
@@ -970,13 +969,12 @@ translations, see [Translation](09-translate.md).
 Every open document is written to the browser's storage (IndexedDB) half a
 second after each change (a little later while you are scrolling or typing),
 when you close its tab, and again when you leave the page, so a closed tab
-or a crash loses nothing: reopen a closed tab from **Recent files** and its
-last edit is there. Its undo history is written with it, so undo and
-redo still work after a reload. On the
-start screen (the **Files** tab), **Recent files** lists the six most recent of
-these documents with size, topology, feature count and when they were last
-changed; **Browse all files…** under it, shown whenever anything is stored, lists
-the rest as well (see below). Opening the
+or a crash loses nothing: reopen a closed tab from **File ▸ Recent files**
+and its last edit is there. Its undo history is written with it, so undo and
+redo still work after a reload. The submenu lists the six most recently
+updated kept documents, newest first. **Browse all files…** in that submenu
+lists every stored document with its size, topology, feature count and time
+of last change. Opening the
 same file twice does not create a second entry: a file identical to a stored
 document whose tab is closed opens as that document, with its history, as if
 you had reopened it from the list. (If you edit the new tab back to the stored
@@ -986,9 +984,9 @@ neither history is lost.)
 - Click an entry to reopen it in a tab, or to go to its tab when it is
   already **open**. A working copy comes back as a working copy, under the
   name it was given, and the file it came from is still untouched.
-- **Rename** changes the stored name (and the document name, as an undoable
+- In **Browse all files…**, **Rename** changes the stored name (and the document name, as an undoable
   step of its history, whether it is open or not).
-- **Remove** deletes it from the browser, with its undo history, and closes
+- In the same window, **Remove** deletes it from the browser, with its undo history, and closes
   its tab. This does not touch files on disk. A message at the bottom of the
   window offers **Undo** for about ten seconds (a small ring on the message empties as the time runs out); the document is not deleted
   until then, and it is not listed meanwhile. If you close the page in that
@@ -1003,12 +1001,10 @@ neither history is lost.)
   ends at its own time, and leaves the line when it does). **×** puts a
   message away without undoing; its removal becomes final when its ten
   seconds are up.
-- **File ▸ Show files** goes back to this list while keeping every tab
-  open.
 
 ### Browse all files
 
-**Browse all files…** on the start screen lists everything in storage, kept and
+**File ▸ Recent files ▸ Browse all files…** lists everything in storage, kept and
 unkept, in one window. Type in the search box to find a document by its name
 or by the name of the file it came from, and sort by **Last updated**, **Name**
 or **Size**. **Filters** narrows the list further (see
@@ -1128,24 +1124,22 @@ and are not affected.
   running digests on it and moving around in it does not keep it.
 - **File ▸ Keep this document** (in the menu while the document is unkept)
   keeps it without changing anything.
-- Unkept documents are listed under **Unkept** on the Files tab, a collapsed
-  section below Recent files. Each has **Keep** and **Remove**, and **Keep
-  all** keeps every one. A kept document moves up to Recent files. Two or more
-  unkept documents made from the same molecule (the three PCR products of one
-  template, say) are one line, "3 products of AF025746", that opens to them
-  (a ▸ marks it, ▾ once open), with **Keep all** and **Remove all** for the
-  group on the line itself, so they work without opening it; the same grouping
-  shows in Browse all files, where the line also has **Open all** (at most 10
-  at a time: a larger group says **Open first 10 of 14**) and **Tag family**.
+- Open **File ▸ Recent files ▸ Browse all files…** to find unkept documents.
+  Each has **Keep** and **Remove**. Once kept, it can appear under **Recent
+  files**. Two or more unkept documents made from the same molecule (the
+  three PCR products of one template, say) share an expandable line such as
+  "3 products of AF025746". The group has **Keep all**, **Remove all**,
+  **Open all** (at most 10 at a time, shown as **Open first 10 of 14** for a
+  larger group) and **Tag family**.
   On a narrow screen the buttons wrap onto a line of their own under the
   title.
   They act on the products the search and filters leave in the group. A
   document made from nothing recorded stands alone.
 - An unkept document is removed from this browser **30 days after it was
   last changed**, with its undo history, unless it is open in a tab. This is
-  done when PlasmidPop starts and when the Files tab is shown, not while you
-  work. Within a week of that time, the Files tab says how many documents
-  are about to go and when, with **Keep them**.
+  checked when PlasmidPop starts and when you browse stored files. Within a
+  week of expiry, **Browse all files…** shows how many documents are about
+  to go and when, with a button to keep them.
 - A document that was made from a removed one still says what it was made
   from ([History](13-history.md)): the **Made from** tree shows the name and
   checksum of the missing molecule, marked as not in this browser.
@@ -1186,8 +1180,8 @@ once, below.
 
 The browser profile can go away: site data cleared, a new computer, a
 reinstalled system, or Safari dropping the storage of a site you have not
-visited for seven days. **File ▸ Back up all documents…** (also a button on
-the Files tab, under **Storage and backup**) writes one ZIP file,
+visited for seven days. **File ▸ Back up all documents…** (also available
+in **File ▸ Storage and backup…**) writes one ZIP file,
 `plasmidpop-backup-YYYY-MM-DD.zip`, with every stored document and its undo
 history (and, for a product made by a cloning reaction, the insert and
 junctions the [Clone check](10-primers.md#checking-a-clone-by-colony-pcr) page
@@ -1222,7 +1216,7 @@ computer. It merges and never deletes:
 A backup is not opened by **Open file…**: that opens a ZIP of sequence files
 as new documents ([Opening several files, or a ZIP](#opening-several-files-or-a-zip)).
 
-**Storage and backup**, on the Files tab, says how many documents are stored,
+**File ▸ Storage and backup…** shows how many documents are stored,
 whether the browser has agreed to keep them, and when you last backed up. It
 adds a warning when there are changes older than seven days that no backup
 holds. In Safari, and any browser on an iPhone or iPad, that is not installed

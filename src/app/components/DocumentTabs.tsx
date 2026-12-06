@@ -3,34 +3,18 @@ import { type DragEvent, useEffect, useRef, useState } from 'react';
 
 import { type TabCloseAction, type TabInfo, dirtyAmong, tabsToClose } from '../tabClose';
 import { type DocumentState, editorStore, isDirty } from '../state/editorStore';
-import { PHONE_QUERY } from '../state/layout';
 import { useEditorState } from '../state/useEditorStore';
-import { useMediaQuery } from './useMediaQuery';
 import { useMenu } from './useMenu';
 
 /**
- * One tab per open document under the toolbar, with the file list as a
- * fixed first tab and the Cloning Bench as a fixed second one, so several
- * constructs can be open at once and a piece cut from one can be carried to
- * another. It stays up with no document open, so the file list and the
- * Bench can always be reached. Closing a tab keeps the document in local
- * storage, like Show files always has. The phone reader has no Bench (item 49).
+ * The strip under the toolbar contains one tab per open document.
+ * Closing a tab keeps its document in local storage.
  * A right click on a tab, and a small menu at the strip's end, close several
  * tabs at once (#490).
  */
 export function DocumentTabs() {
   const { t } = useTranslation('common');
-  const { documents, documentId, front, shelf, shelfUndo } = useEditorState();
-  const phone = useMediaQuery(PHONE_QUERY);
-  // The count pulses when a part arrives, so an Add in the sidebar shows
-  // where it went (#81). A shelf restored at load has no undo step and is
-  // not an arrival; the pulse is a remount of the badge, keyed by this nonce.
-  const lastCount = useRef(shelf.length);
-  const [pulse, setPulse] = useState(0);
-  useEffect(() => {
-    if (shelf.length > lastCount.current && shelfUndo !== null) setPulse((n) => n + 1);
-    lastCount.current = shelf.length;
-  }, [shelf.length, shelfUndo]);
+  const { documents, documentId } = useEditorState();
   // A tab being dragged to a new place (#33), and the gap it would drop into:
   // 0 before the first document tab, `documents.length` after the last.
   const [drag, setDrag] = useState<{ readonly id: string; readonly gap: number | null } | null>(
@@ -52,52 +36,10 @@ export function DocumentTabs() {
     if (dirty > 0) setAsking({ ids, dirty });
     else closeTabs(ids);
   };
-  // On a desktop the strip is always there, so closing the last tab does not
-  // take Files and the Bench away with it. The phone reader has no Bench and
-  // shows the strip only while a document is open (item 15).
-  if (phone && documents.length === 0) return null;
+  if (documents.length === 0) return null;
   return (
     <nav className="doctabs">
       <div className="doctabs__list" role="tablist" aria-label={t('openDocuments')}>
-        <div className={tabClass(front === 'files')}>
-          <button
-            type="button"
-            role="tab"
-            className="doctabs__name"
-            aria-selected={front === 'files'}
-            data-tip={t('storedTip')}
-            onClick={() => {
-              editorStore.showFiles();
-            }}
-          >
-            {t('files')}
-          </button>
-        </div>
-        {!phone && (
-          <div className={tabClass(front === 'bench')}>
-            <button
-              type="button"
-              role="tab"
-              className="doctabs__name"
-              aria-selected={front === 'bench'}
-              data-tip={t('benchTip')}
-              onClick={() => {
-                editorStore.showBench('tab');
-              }}
-            >
-              {t('bench')}
-              {shelf.length > 0 && (
-                <span
-                  key={pulse}
-                  className={`doctabs__count${pulse > 0 ? ' doctabs__count--pulse' : ''}`}
-                  aria-label={t('shelfParts', { count: shelf.length })}
-                >
-                  {shelf.length}
-                </span>
-              )}
-            </button>
-          </div>
-        )}
         {documents.map((d, i) => (
           <DocumentTab
             key={d.documentId}
@@ -137,7 +79,7 @@ export function DocumentTabs() {
       >
         +
       </button>
-      <CloseMenu infos={infos} target={front === 'document' ? documentId : null} onChoose={run} />
+      <CloseMenu infos={infos} target={documentId} onChoose={run} />
       {menu !== null && (
         <TabContextMenu
           menu={menu}

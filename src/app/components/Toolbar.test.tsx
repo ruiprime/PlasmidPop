@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { SeqDocument } from '@/core';
 
@@ -42,21 +42,6 @@ describe('the toolbar says what the edit marks cannot (#31)', () => {
     expect(nameButton().className).not.toContain('toolbar__name--changed');
     expect(nameButton().getAttribute('data-tip')).not.toContain('Renamed from');
     expect(shape(container)).toBeNull();
-  });
-
-  it('keeps the ? in the one box with the actions, so a wrapping row never leaves it alone (#494)', () => {
-    const { container } = render(<Bar />);
-    const end = container.querySelector('.toolbar__end');
-    expect(end?.parentElement?.className).toBe('toolbar');
-    expect(end?.querySelector('.toolbar__actions')).not.toBeNull();
-    expect(end?.querySelector('.help-button')).not.toBeNull();
-    // The name and size come before it, as their own item that can give way.
-    expect(container.querySelector('.toolbar > .toolbar__doc')).not.toBeNull();
-  });
-
-  it('names the logo for assistive tech, as its lettering is cut off on a narrow window', () => {
-    render(<Bar />);
-    expect(screen.getByRole('img', { name: 'PlasmidPop' })).toBeTruthy();
   });
 
   it('marks a rename on the name, saying what it was', () => {
@@ -159,13 +144,38 @@ describe('the document toolbar', () => {
     });
   });
 
-  it('keeps the document actions accessible when their labels collapse to icons', () => {
+  it('places the text menu first, with the document name alongside', () => {
     render(<Bar />);
-    for (const name of ['File', 'Format', 'Edits']) {
-      const button = screen.getByRole('button', { name });
-      expect(button.querySelector('svg.toolbar__icon')).not.toBeNull();
-      expect(button.querySelector('.toolbar__label')?.textContent).toBe(name);
-    }
+    const header = screen.getByRole('banner');
+    const menu = within(header).getByRole('toolbar', { name: 'Application menu' });
+    expect(
+      within(menu)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['File', 'Edit', 'Format', 'Edits', 'Language', 'Help']);
+    expect(within(header).queryByRole('img')).not.toBeInTheDocument();
+    expect(
+      menu.compareDocumentPosition(nameButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('navigates across menus and down into their items using the keyboard', async () => {
+    render(<Bar />);
+    const file = screen.getByRole('button', { name: 'File' });
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    file.focus();
+    fireEvent.keyDown(file, { key: 'ArrowDown' });
+    const fileMenu = screen.getByRole('menu', { name: 'File' });
+    await waitFor(() => {
+      expect(fileMenu).toContainElement(document.activeElement as HTMLElement);
+    });
+    fireEvent.keyDown(document.activeElement ?? file, { key: 'ArrowRight' });
+    expect(screen.queryByRole('menu', { name: 'File' })).toBeNull();
+    expect(edit).toHaveAttribute('aria-expanded', 'true');
+    expect(edit).toHaveFocus();
+    fireEvent.keyDown(edit, { key: 'Escape' });
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+    expect(edit).toHaveFocus();
   });
 
   it('leaves view and track controls to the editor', () => {

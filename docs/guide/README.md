@@ -1,7 +1,7 @@
 # PlasmidPop user guide
 
-The same pages open inside the app from the **?** button at the right of the
-toolbar, where a search box above the page list searches all of them. They are
+Open **Help** in the menu bar or press `?` to see the same pages inside the app.
+The search box above the page list searches all of them. They are
 also published as plain web pages, readable without JavaScript, at `/guide/` on
 the PlasmidPop site, with the same search box once their script has loaded.
 

@@ -235,13 +235,14 @@ length changes but whose molecule does not.
 
 ## Undo, redo and the history list
 
-- `Ctrl+Z` undoes, `Ctrl+Shift+Z` or `Ctrl+Y` redoes. The **Undo** and
-  **Redo** buttons (the curved arrows) show what they will undo or redo in their tooltip.
+- **Edit ▸ Undo** (`Ctrl+Z`) takes back a change. **Edit ▸ Redo**
+  (`Ctrl+Shift+Z` or `Ctrl+Y`) reapplies it. Hover either command to see
+  which change it affects.
 - A run of typing is one step, not one step per base, and so is a run of
   `Backspace` or `Delete`. A pause, a click elsewhere, a download or
   60 bases ends the run and the next keystroke starts a new step. See
   [History](13-history.md).
-- The **▾** next to them lists every change since the document was opened,
+- The **History** list in **Edit** shows every change since the document was opened,
   newest first, with labels such as _Insert 3 bases_, _Paste 120 bases_,
   _Edit feature_ or _Set origin_. Click any entry to jump to that state;
   entries above the current one are shown greyed and can be reached again
@@ -264,5 +265,5 @@ the oldest steps are left out of the stored copy (a plasmid's history is a
 few tens of kilobytes, so this only happens to genome-sized documents, and
 one of more than about four million bases keeps no history at all). The
 history never leaves the browser: it is not written into the downloaded
-file or a share link, and **Remove** on the start screen deletes it with the
+file or a share link, and **Remove** in **Browse all files…** deletes it with the
 document. See [History](13-history.md#after-a-reload).

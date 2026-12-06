@@ -12,6 +12,7 @@ import {
   rangeSegment,
 } from '@/core';
 import { getRepository } from '@/storage';
+import i18n from '@/i18n';
 
 import { analytics } from '../analytics';
 import { DEFAULT_BENCH, normalizeBenchSettings } from '../state/benchSettings';
@@ -175,6 +176,28 @@ describe('YeastAssemblyPanel', () => {
     expect(screen.queryByRole('list', { name: 'Yeast assembly order' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Assemble in yeast' })).toBeNull();
     expect(document.querySelector('.panel__error')?.textContent).not.toBe('');
+  });
+
+  it('switches a reported problem to Chinese while keeping the selected parts and overlap', async () => {
+    open(vector, insert);
+    render(<YeastAssemblyPanel />);
+    fireEvent.change(overlapField(), { target: { value: '60' } });
+    const language = i18n.language;
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('zh-CN');
+      });
+      expect(screen.getByRole('spinbutton', { name: /重叠长度/ })).toHaveValue(60);
+      expect(screen.getByRole('checkbox', { name: vector.name })).toBeChecked();
+      expect(document.querySelector('.panel__error')).toHaveTextContent(
+        'pVec 的末端未与其他片段的起点形成至少 60 bp 的重叠',
+      );
+      expect(screen.getByText('设计插入片段引物（酵母组装）')).toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage(language);
+      });
+    }
   });
 
   it('points a dead-end error at the insert primer designer, but not "Nothing to assemble"', () => {

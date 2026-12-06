@@ -346,12 +346,12 @@ export function CloningPanel({ doc }: Props) {
         <button
           type="button"
           className="link panel__door"
-          data-tip="Arrange the shelf's parts and join them: Gibson, Golden Gate, ligation"
+          data-tip={t('benchTip')}
           onClick={() => {
             editorStore.showBench('link');
           }}
         >
-          Open the Bench ›
+          {t('openBench')}
         </button>
         {hasSidebarTab(doc, 'primers') && (
           <button

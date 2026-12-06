@@ -11,6 +11,11 @@ function alt(code: string): void {
   fireEvent.keyDown(window, { code, altKey: true });
 }
 
+function openExampleFromMenu(): void {
+  fireEvent.click(screen.getByRole('button', { name: 'File' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Open example' }));
+}
+
 beforeEach(() => {
   getRepository().setLastDocumentId(null);
   getRepository().setOpenDocumentIds([]);
@@ -27,7 +32,7 @@ beforeEach(() => {
 describe('view shortcuts', () => {
   it('toggles the three view switches, the marks and the sidebar', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
 
     alt('KeyC');
     expect(editorStore.getState().showComplement).toBe(false);
@@ -50,7 +55,7 @@ describe('view shortcuts', () => {
 
   it('works with the keyboard in the sequence view, and not in a text field', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     // Alt types no base, so the view the work is done in is where the Alt
     // bindings have to work. Until 1.5 they stood down there.
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Sequence' }), {
@@ -74,7 +79,7 @@ describe('view shortcuts', () => {
 
   it('turns the edit marks off and brings back the baseline that was chosen', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     act(() => {
       editorStore.setEditsBaseline('saved');
     });
@@ -86,7 +91,7 @@ describe('view shortcuts', () => {
 
   it('steps from one marked change to the next and back, going round', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     // Nothing marked yet: the keys do nothing, and the menu items are off.
     act(() => {
       editorStore.setSelection({ start: 5, end: 5 });
@@ -121,7 +126,7 @@ describe('view shortcuts', () => {
 
   it('brings a comparison marked in the views back with Alt+E', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     const doc = editorStore.document;
     if (doc === null) throw new Error('expected a document');
     act(() => {
@@ -139,7 +144,7 @@ describe('view shortcuts', () => {
       editorStore.setSeqFontSize(13);
     });
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     act(() => {
       editorStore.setSidebarTab('features');
     });
@@ -181,7 +186,7 @@ describe('view shortcuts', () => {
     alt('KeyK');
     await Promise.resolve();
     expect(click).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     alt('KeyK');
     await waitFor(() => {
       expect(click).toHaveBeenCalledTimes(1);
@@ -191,7 +196,7 @@ describe('view shortcuts', () => {
 
   it('walks the sidebar rail with the arrow keys, as one Tab stop', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     act(() => {
       editorStore.setSidebarTab('features');
     });
@@ -215,7 +220,7 @@ describe('view shortcuts', () => {
 
   it('opens the Format menu on its first item with Alt+O', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     alt('KeyO');
     const menu = screen.getByRole('menu', { name: 'Format and layout' });
     expect(menu.querySelector('button')).toHaveFocus();
@@ -225,7 +230,7 @@ describe('view shortcuts', () => {
 
   it('brings the nth document forward', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     const first = editorStore.getState().documentId;
     act(() => {
       editorStore.newDocument();
@@ -244,7 +249,7 @@ describe('view shortcuts', () => {
 
   it('leaves a shortcut alone while text is being typed into a field', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
     const find = screen.getByRole('searchbox', { name: 'Find' });
     fireEvent.keyDown(find, { code: 'KeyC', altKey: true });
@@ -255,7 +260,7 @@ describe('view shortcuts', () => {
 describe('selecting by codon', () => {
   it('takes the caret’s codon, then one more for each press', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     // pBR322's tet CDS runs 86..1276 (1-based), so 0-based 85..1276 with
     // codons starting at 85. Position 100 is in the sixth codon, 100..102.
     act(() => {
@@ -288,7 +293,7 @@ describe('selecting by codon', () => {
 
   it('does nothing where the caret is in no coding feature', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     act(() => {
       // Before the first CDS of pBR322.
       editorStore.setSelection({ start: 10, end: 10 });
@@ -315,7 +320,7 @@ describe('a rebound key (#79)', () => {
 
   it('answers on the new key and no longer on the old one', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     const open = (): boolean => editorStore.getState().sidebarOpen;
     expect(open()).toBe(true);
     act(() => {
@@ -333,7 +338,7 @@ describe('a rebound key (#79)', () => {
 
   it('leaves the action whose key was taken without one, rather than firing both', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open example' }));
+    openExampleFromMenu();
     act(() => {
       editorStore.setShowComplement(true);
       editorStore.setSidebarOpen(true);

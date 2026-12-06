@@ -13,8 +13,8 @@ deletion. The fragments and PCR products you keep go on the
 [shelf](#the-shelf). Three links end the tab: **Open the Bench ›**,
 **Clone an insert into this plasmid ›** and **Design many inserts ›**.
 
-The **[Bench](#the-bench)**, a tab of its own beside **Files** in the tab
-strip, is where the parts are joined, from any number of documents:
+**File ▸ Bench** opens the **[Bench](#the-bench)**. It joins parts
+from any number of documents:
 **Ligation**, which joins shelf fragments by their overhangs, **Golden
 Gate**, **Modular** (MoClo and Yeast Toolkit positions, and every
 combination of parts), **Gibson** (with the In-Fusion and NEBuilder primer design),
@@ -89,7 +89,7 @@ AseI, AvaI and 28 more**). Each row is two lines:
   apart;
 - **Add**, on the first line, which puts it on the [shelf](#the-shelf), and
   **Open**, which opens it as a document of its own. Add reads **Added ✓** for a
-  moment, and the Bench tab's count flashes. While the fragment is on the
+  moment. While the fragment is on the
   shelf its second line says **On shelf** (**On shelf ×2** for two copies, and so
   on, counting a copy turned over or dephosphorylated on the Bench), and the
   button reads **Add again**: a second copy is allowed, since a tandem
@@ -299,10 +299,9 @@ which melts at the annealing step, is not reported.
 
 ## The Bench
 
-The Bench is the tab after **Files** in the tab strip; its count is the
-number of parts on the shelf. **Files** and the Bench are always in the
-strip, even with every document closed and the shelf empty. It has three
-columns:
+Choose **File ▸ Bench**, even with no documents open. Select any open
+document’s tab to return to it. The Bench has three columns on a wide screen.
+On a phone, scroll through the same sections from top to bottom.
 
 - the **shelf** on the left;
 - the **reaction** in the middle: **Ligation**, **Golden Gate**, **Modular**,
@@ -369,8 +368,6 @@ columns:
   primers…** beside each product's **Assemble**, Overlap PCR and the
   In-Fusion designer beside **Open product**.
 
-The phone reader has no Bench.
-
 ## The shelf
 
 **Add** in the digest (here and on the Enzyme workspace's
@@ -388,7 +385,7 @@ reorder, **✕** removes, and **Clear shelf** empties it. The order and the flip
 Gate and Gibson work out their own order and ignore them. A reaction leaves
 the shelf as it is, so a vector cut once can take one insert after another.
 
-**Undo** and **Redo** in the toolbar, and **Ctrl+Z** / **Ctrl+Shift+Z**,
+**Edit ▸ Undo** and **Edit ▸ Redo**, or **Ctrl+Z** / **Ctrl+Shift+Z**,
 undo and redo changes to the shelf while the Bench is in front, including
 parts added from the Cloning tab. The shelf keeps a history of its own:
 undoing on the Bench never touches a document, and a document's undo never

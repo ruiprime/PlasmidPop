@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 
 import {
@@ -9,6 +10,7 @@ import {
   recordOverlapExtension,
 } from '@/core';
 
+import { AssemblyProblemNote } from './AssemblyProblemNote';
 import { analytics } from '../analytics';
 import { fusionContext, openCloneCheck } from '../cloneCheck';
 import { SOE_MAX_FRAGMENTS, SOE_OVERLAP_TMS, type SoeSlot } from '../state/benchSettings';
@@ -22,17 +24,23 @@ import { PrimerLine } from './PrimerLine';
 import { ProductSummary } from './ProductSummary';
 
 function PrimerRow({ primer }: { readonly primer: SoePrimer }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   return (
     <PrimerLine
       label={primer.name}
       sequence={primer.sequence}
-      copyLabel={`Copy ${primer.name}, ${primer.strand} primer`}
+      copyLabel={t('soeCopy', {
+        name: primer.name,
+        strand: t(primer.strand === 'forward' ? 'forwardStrand' : 'reverseStrand'),
+      })}
     >
-      {primer.sequence.length} nt, {primer.strand}
-      {primer.role === 'outer'
-        ? ', outer'
-        : `: ${primer.tail.length} of the neighbour, ${primer.annealLength} annealing`}{' '}
-      at {primer.tm.toFixed(0)} °C
+      {t(primer.role === 'outer' ? 'soeOuter' : 'soeInner', {
+        length: primer.sequence.length,
+        strand: t(primer.strand === 'forward' ? 'forwardStrand' : 'reverseStrand'),
+        tail: primer.tail.length,
+        anneal: primer.annealLength,
+        tm: primer.tm.toFixed(0),
+      })}
     </PrimerLine>
   );
 }
@@ -50,12 +58,13 @@ function primerPrefix(typed: string, names: readonly string[]): string {
  * outer primers would amplify off the fused first-round products.
  */
 export function SoePanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'assembly' });
   const { documents, bench } = useEditorState();
   const { fragments: slots, overlapTm, name } = bench.soe;
-  const [saved, setSaved] = useState('');
+  const [saved, setSaved] = useState<number | null>(null);
 
   const setSlots = (next: readonly SoeSlot[]): void => {
-    setSaved('');
+    setSaved(null);
     editorStore.updateBench('soe', { fragments: next });
   };
   const setSlot = (i: number, patch: Partial<SoeSlot>): void => {
@@ -84,11 +93,11 @@ export function SoePanel() {
     () =>
       slots.map((slot) => {
         const tab = tabs.find((t) => t.id === slot.templateId);
-        const choices = insertChoices(tab);
+        const choices = insertChoices(tab, t);
         const choice = choices.find((c) => c.value === slot.insert) ?? choices[0];
         return { tab, choices, choice };
       }),
-    [slots, tabs],
+    [slots, tabs, t],
   );
   const fragments = useMemo((): SoeFragment[] | null => {
     const out: SoeFragment[] = [];
@@ -148,23 +157,15 @@ export function SoePanel() {
       notes: `Overlap-extension PCR, ${p.role} ${p.strand} primer for ${fragments?.[p.fragment]?.doc.name ?? 'a fragment'}`,
     }));
     void savePrimers(drafts, 'design').then((r) => {
-      setSaved(
-        r.added.length === 0
-          ? 'Already in My primers.'
-          : `Saved ${r.added.length.toLocaleString()} ${r.added.length === 1 ? 'primer' : 'primers'} to My primers.`,
-      );
+      setSaved(r.added.length);
     });
   };
 
   return (
     <>
       <BenchProduct product={recorded} />
-      <p className="panel__note panel__note--quiet">
-        Choose the fragments in the order they should end up. Each is amplified with a tail that
-        overlaps its neighbour, the products are fused by that overlap, and the two outer primers
-        amplify the result.
-      </p>
-      <ol className="part-list" aria-label="Fragments to fuse">
+      <p className="panel__note panel__note--quiet">{t('soeDescription')}</p>
+      <ol className="part-list" aria-label={t('fuseList')}>
         {slots.map((slot, i) => {
           const r = resolved[i];
           return (
@@ -172,17 +173,17 @@ export function SoePanel() {
               <span className="part__index">{i + 1}</span>
               <span className="part__text">
                 <label className="panel__field panel__field--row">
-                  <span>From</span>
+                  <span>{t('from')}</span>
                   <select
                     className="panel__select"
-                    aria-label={`Fragment ${i + 1} from`}
+                    aria-label={t('fragmentFrom', { index: i + 1 })}
                     value={slot.templateId}
                     onChange={(e) => {
                       // Another tab's features are not this one's: start from its selection.
                       setSlot(i, { templateId: e.target.value, insert: '' });
                     }}
                   >
-                    <option value="">choose a tab</option>
+                    <option value="">{t('chooseTab')}</option>
                     {tabs.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.doc.name}
@@ -192,10 +193,10 @@ export function SoePanel() {
                 </label>
                 {r?.tab !== undefined && r.choices.length > 0 && (
                   <label className="panel__field panel__field--row">
-                    <span>Part</span>
+                    <span>{t('part')}</span>
                     <select
                       className="panel__select"
-                      aria-label={`Fragment ${i + 1} part`}
+                      aria-label={t('fragmentPart', { index: i + 1 })}
                       value={r.choice?.value ?? ''}
                       onChange={(e) => {
                         setSlot(i, { insert: e.target.value });
@@ -210,17 +211,14 @@ export function SoePanel() {
                   </label>
                 )}
                 {r?.tab !== undefined && r.choices.length === 0 && (
-                  <span className="panel__note">
-                    {r.tab.doc.name} has nothing selected and no features. Select the fragment in
-                    its tab, or annotate it.
-                  </span>
+                  <span className="panel__note">{t('noRegion', { name: r.tab.doc.name })}</span>
                 )}
               </span>
               <span className="pair__buttons">
                 <button
                   type="button"
                   className="button button--quiet button--small"
-                  aria-label={`Move fragment ${i + 1} up`}
+                  aria-label={t('fragmentUp', { index: i + 1 })}
                   disabled={i === 0}
                   onClick={() => {
                     move(i, -1);
@@ -231,7 +229,7 @@ export function SoePanel() {
                 <button
                   type="button"
                   className="button button--quiet button--small"
-                  aria-label={`Move fragment ${i + 1} down`}
+                  aria-label={t('fragmentDown', { index: i + 1 })}
                   disabled={i === slots.length - 1}
                   onClick={() => {
                     move(i, 1);
@@ -242,13 +240,13 @@ export function SoePanel() {
                 <button
                   type="button"
                   className="button button--quiet button--small"
-                  aria-label={`Remove fragment ${i + 1}`}
+                  aria-label={t('removeFragment', { index: i + 1 })}
                   disabled={slots.length <= 2}
                   onClick={() => {
                     setSlots(slots.filter((_, k) => k !== i));
                   }}
                 >
-                  Remove
+                  {t('remove')}
                 </button>
               </span>
             </li>
@@ -265,22 +263,22 @@ export function SoePanel() {
               setSlots([...slots, { templateId: '', insert: '' }]);
             }}
           >
-            Add fragment
+            {t('addFragment')}
           </button>
         </div>
         <label className="panel__field">
-          <span>Overlap Tm</span>
+          <span>{t('overlapTm')}</span>
           <select
             className="panel__select"
             value={overlapTm}
-            data-tip="The overlap at each junction grows until it melts at about this temperature"
+            data-tip={t('overlapTmTip')}
             onChange={(e) => {
               editorStore.updateBench('soe', { overlapTm: Number(e.target.value) });
             }}
           >
-            {SOE_OVERLAP_TMS.map((t) => (
-              <option key={t} value={t}>
-                {t} °C{t === SOE_DEFAULTS.overlapTm ? ' (default)' : ''}
+            {SOE_OVERLAP_TMS.map((temperature) => (
+              <option key={temperature} value={temperature}>
+                {temperature} °C{temperature === SOE_DEFAULTS.overlapTm ? t('defaultSuffix') : ''}
               </option>
             ))}
           </select>
@@ -288,44 +286,39 @@ export function SoePanel() {
       </div>
 
       {design === null ? (
-        <p className="panel__note">
-          Choose a tab, and the part of it to use, for every fragment. Open the pieces you want to
-          fuse first.
-        </p>
+        <p className="panel__note">{t('soeChoose')}</p>
       ) : design.problem !== null ? (
-        <p className="panel__error">{design.problem}</p>
+        <AssemblyProblemNote report={design} />
       ) : (
         <>
-          <ol className="pair-list" aria-label="Overlap-extension primers">
+          <ol className="pair-list" aria-label={t('soePrimers')}>
             {design.primers.map((p) => (
               <PrimerRow key={p.name} primer={p} />
             ))}
           </ol>
-          <p className="panel__note panel__note--quiet">
-            Upper case is the neighbour&rsquo;s end the tail carries; the rest anneals to the
-            fragment&rsquo;s own template.
-          </p>
-          <ul className="panel__warnings" aria-label="Overlaps">
+          <p className="panel__note panel__note--quiet">{t('soeCase')}</p>
+          <ul className="panel__warnings" aria-label={t('overlaps')}>
             {design.junctions.map((j) => (
               <li key={j.index}>
-                Junction {j.index + 1}: {j.length} bp overlap, Tm {j.tm.toFixed(0)} °C (
+                {t('soeJoin', { index: j.index + 1, length: j.length, tm: j.tm.toFixed(0) })} (
                 <code>{j.overlap}</code>)
               </li>
             ))}
           </ul>
-          <p className="panel__note panel__note--quiet" aria-label="First-round products">
-            First round:{' '}
-            {design.firstRound.map((d) => `${d.length.toLocaleString()} bp`).join(', ')}. Fused:{' '}
-            {design.fused?.length.toLocaleString() ?? 0} bp.
+          <p className="panel__note panel__note--quiet" aria-label={t('firstRound')}>
+            {t('roundResult', {
+              products: design.firstRound.map((d) => `${d.length.toLocaleString()} bp`).join(', '),
+              length: design.fused?.length ?? 0,
+            })}
           </p>
           {design.product !== null && <ProductSummary product={design.product} />}
-          <AssemblyWarnings texts={design.warnings} />
+          <AssemblyWarnings texts={design.warnings} summaries={[t('soeWarning')]} />
           <div className="panel__controls">
             <input
               className="panel__search"
               type="text"
-              placeholder={design.product?.name ?? 'Name of the product'}
-              aria-label="Name of the fused product"
+              placeholder={design.product?.name ?? t('productName')}
+              aria-label={t('fusedName')}
               value={name}
               onChange={(e) => {
                 editorStore.updateBench('soe', { name: e.target.value });
@@ -335,32 +328,32 @@ export function SoePanel() {
               <button
                 type="button"
                 className="button button--primary button--small"
-                data-tip="Open the fused product as a new document"
+                data-tip={t('openFusedTip')}
                 onClick={open}
               >
-                Open product
+                {t('open')}
               </button>
               <button
                 type="button"
                 className="button button--small"
-                data-tip="Open the fusion and design colony-PCR primers across each join"
+                data-tip={t('checkFusionTip')}
                 onClick={check}
               >
-                Check primers…
+                {t('check')}
               </button>
               <button
                 type="button"
                 className="button button--small"
-                data-tip="Keep these primers in My primers, in this browser"
+                data-tip={t('saveTip')}
                 onClick={save}
               >
-                Save primers
+                {t('savePrimers')}
               </button>
             </div>
           </div>
-          {saved !== '' && (
+          {saved !== null && (
             <p className="panel__note panel__note--quiet" role="status">
-              {saved}
+              {saved === 0 ? t('alreadySaved') : t('saved', { count: saved })}
             </p>
           )}
         </>

@@ -15,7 +15,7 @@ export type Inline =
   | { readonly kind: 'link'; readonly href: string; readonly children: readonly Inline[] };
 
 export type Block =
-  | { readonly kind: 'heading'; readonly level: 1 | 2 | 3; readonly children: readonly Inline[] }
+  | { readonly kind: 'heading'; readonly level: 1 | 2 | 3; readonly anchor?: string; readonly children: readonly Inline[] }
   | { readonly kind: 'paragraph'; readonly children: readonly Inline[] }
   | {
       readonly kind: 'list';
@@ -41,7 +41,7 @@ export type Block =
 
 const BULLET = /^[-*] (.*)$/;
 const NUMBERED = /^(\d+)\. (.*)$/;
-const HEADING = /^(#{1,3}) (.*)$/;
+const HEADING = /^(#{1,3}) (.*?)(?: +\{#([\w-]+)\})?$/;
 const TABLE_SEPARATOR = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/;
 
 /** The first `# ` heading as plain text, or null. */
@@ -120,7 +120,7 @@ export function parseMarkdown(markdown: string): Block[] {
     if (heading !== null) {
       flushParagraph();
       const level = (heading[1] ?? '#').length as 1 | 2 | 3;
-      blocks.push({ kind: 'heading', level, children: parseInline(heading[2] ?? '') });
+      blocks.push({ kind: 'heading', level, ...(heading[3] && {anchor: heading[3]}), children: parseInline(heading[2] ?? '') });
       i++;
       continue;
     }
@@ -300,7 +300,7 @@ export function headingSlug(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
+    .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, '')
     .replace(/\s+/g, '-');
 }
 
@@ -321,7 +321,7 @@ export function guideLinkTarget(href: string): string | null {
  * the same path, and both renderers send it to the site's `/tutorials/`.
  */
 export function tutorialLinkTarget(href: string): string | null {
-  const m = /^\.\.\/tutorials\/([\w-]+)\.md(?:#.*)?$/.exec(href);
+  const m = /^(?:\.\.\/tutorials|\.\.\/\.\.\/tutorials\/zh-CN)\/([\w-]+)\.md(?:#.*)?$/.exec(href);
   return m === null ? null : (m[1] ?? null);
 }
 

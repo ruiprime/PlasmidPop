@@ -16,7 +16,7 @@
    > [!WARNING]
    > If instead you see extra tabs left open, close them: every open document goes into the tube.
 
-3. Click the **Bench** tab, then **Golden Gate**.
+3. Choose **File ▸ Bench**, then **Golden Gate**.
 
 4. Set **Enzyme** to **BsaI** (the default) and leave no second enzyme.
 

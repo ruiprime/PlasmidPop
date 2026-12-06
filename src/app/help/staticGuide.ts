@@ -9,6 +9,8 @@ import {
   type Inline,
 } from './markdown.ts';
 import { guideSections } from './guideIndex.ts';
+import { helpPath, type HelpLocale } from './helpPaths.ts';
+export { guideSlug } from './helpPaths.ts';
 import { pack, SEARCH_PLACEHOLDER } from './guideSearch.ts';
 
 /**
@@ -33,18 +35,8 @@ export interface StaticFile {
   readonly content: string;
 }
 
-/** `05-features` becomes `features`: a URL has no use for the reading-order prefix. */
-export function guideSlug(id: string): string {
-  return id.replace(/^\d+-/, '');
-}
-
-/** Path of a guide page under the site root, with a trailing slash. */
-function pagePath(id: string | null): string {
-  return id === null ? 'guide/' : `guide/${guideSlug(id)}/`;
-}
-
-export function guideUrl(id: string | null): string {
-  return `${SITE_URL}${pagePath(id)}`;
+export function guideUrl(id: string | null, locale: HelpLocale = 'en'): string {
+  return SITE_URL + helpPath('guide', id, locale);
 }
 
 export function escapeHtml(s: string): string {
@@ -83,24 +75,22 @@ export function relative(fromDir: string, to: string): string {
  * that is not to another page of the site.
  */
 export interface LinkContext {
+  readonly locale?: HelpLocale;
   readonly fromDir: string;
   readonly resolve: (href: string) => string | null;
 }
 
 /** The context of a guide page: a bare `05-features.md` is another guide page. */
-function guideContext(fromDir: string): LinkContext {
+function guideContext(fromDir: string, locale: HelpLocale): LinkContext {
   return {
+    locale,
     fromDir,
     resolve: (href) => {
       const tutorial = tutorialLinkTarget(href);
-      if (tutorial !== null)
-        return (
-          (tutorial === 'README' ? 'tutorials/' : `tutorials/${tutorial}/`) +
-          (href.includes('#') ? href.slice(href.indexOf('#')) : '')
-        );
+      const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
+      if (tutorial !== null) return helpPath('tutorials', tutorial, locale) + hash;
       const page = guideLinkTarget(href);
-      if (page === null) return null;
-      return pagePath(page) + (href.includes('#') ? href.slice(href.indexOf('#')) : '');
+      return page === null ? null : helpPath('guide', page, locale) + hash;
     },
   };
 }
@@ -118,7 +108,7 @@ function inlines(nodes: readonly Inline[], ctx: LinkContext): string {
         case 'em':
           return `<em>${inlines(n.children, ctx)}</em>`;
         case 'check':
-          return `<input type="checkbox"${n.checked ? ' checked' : ''} aria-label="Done">`;
+          return `<input type="checkbox"${n.checked ? ' checked' : ''} aria-label="${ctx.locale === 'zh-CN' ? '已完成' : 'Done'}">`;
         case 'link': {
           const inner = inlines(n.children, ctx);
           if (anchorTarget(n.href) !== null) return `<a href="${escapeHtml(n.href)}">${inner}</a>`;
@@ -140,7 +130,7 @@ function inlines(nodes: readonly Inline[], ctx: LinkContext): string {
 export function block(b: Block, ctx: LinkContext): string {
   switch (b.kind) {
     case 'heading': {
-      const id = headingSlug(plainText(b.children));
+      const id = b.anchor ?? headingSlug(plainText(b.children));
       return `<h${b.level} id="${escapeHtml(id)}">${inlines(b.children, ctx)}</h${b.level}>`;
     }
     case 'paragraph':
@@ -160,7 +150,7 @@ export function block(b: Block, ctx: LinkContext): string {
     case 'quote': {
       const inner = b.children.map((c) => block(c, ctx)).join('\n');
       if (b.tone === 'tip')
-        return `<details class="aside tip">\n<summary>Why</summary>\n${inner}\n</details>`;
+        return `<details class="aside tip">\n<summary>${ctx.locale === 'zh-CN' ? '原因' : 'Why'}</summary>\n${inner}\n</details>`;
       return `<blockquote class="aside ${b.tone}">\n${inner}\n</blockquote>`;
     }
     case 'code':

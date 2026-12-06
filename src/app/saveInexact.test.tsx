@@ -116,7 +116,15 @@ describe('the save notice for features not written as read', () => {
     });
     const doc = editorStore.document;
     if (doc === null) throw new Error('not opened');
-    render(<FileMenu doc={doc} onOpenFile={() => undefined} onCompare={() => undefined} />);
+    render(
+      <FileMenu
+        doc={doc}
+        onOpenFile={() => undefined}
+        onCompare={() => undefined}
+        onBrowseFiles={() => undefined}
+        onStorage={() => undefined}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Export sequence as FASTA' }));
     expect(screen.queryByRole('status')).toBeNull();

@@ -9,6 +9,7 @@ import {
   getEnzyme,
   rangeSegment,
 } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { DEFAULT_BENCH } from '../state/benchSettings';
 import { recallEnzymePage } from '../enzymeWorkspace';
@@ -88,6 +89,28 @@ describe('CloningPanel', () => {
     act(() => {
       editorStore.activateDocument(frontId);
     });
+  });
+
+  it('translates the Bench links in the sidebar and primer designer', () => {
+    const language = getLanguagePreference();
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Clone an insert into this plasmid ›' }));
+    render(<PrimerWorkspace doc={doc} />);
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      const links = screen.getAllByRole('button', { name: '打开工作台 ›' });
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        expect(link).toHaveAttribute('data-tip', '在工作台排列和连接暂存架上的片段');
+      }
+    } finally {
+      act(() => {
+        setLanguagePreference(language);
+        editorStore.setWorkspace(null);
+      });
+    }
   });
 
   it('has a door to many inserts at once: the Batch page on a cloning method, and Escape goes back (#360, #404)', () => {

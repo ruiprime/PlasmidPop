@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import {
   type BrowseFilters,
@@ -60,6 +60,7 @@ export interface SelectionActions {
 export const MAX_OPEN_AT_ONCE = 10;
 
 interface Props {
+  readonly children?: ReactNode;
   /** Everything stored, kept and unkept. */
   readonly documents: readonly DocumentSummary[];
   readonly actions: Omit<
@@ -107,6 +108,7 @@ const FAMILY_ANY = '';
  * at once. The scratch products of one parent are one collapsed line.
  */
 export function BrowseFilesDialog({
+  children,
   documents,
   actions,
   tagActions,
@@ -227,7 +229,7 @@ export function BrowseFilesDialog({
   return (
     <div className="dialog-backdrop">
       <div
-        className="dialog dialog--wide browse"
+        className="dialog dialog--wide browse stored-files-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="browse-title"
@@ -235,6 +237,7 @@ export function BrowseFilesDialog({
         <h2 id="browse-title" className="dialog__title">
           {t('browse.allFiles')}
         </h2>
+        {children}
         <div className="browse__controls">
           <input
             ref={searchRef}

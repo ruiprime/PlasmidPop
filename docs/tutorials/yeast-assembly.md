@@ -35,7 +35,7 @@ Before you click anything, close every tab you do not need.
 
 6. Choose **File ▸ Open** and select `YA-Insert2.gb`, then `YA-Insert1.gb`. Insert 2 is deliberately opened before insert 1.
 
-7. Click the **Bench** tab.
+7. Choose **File ▸ Bench**.
 
 8. At the top of the middle column, click **Yeast assembly**.
 
@@ -107,7 +107,7 @@ Before you click anything, close every tab you do not need.
 
 2. Choose **File ▸ Open** and select `YA-repeat-Insert2.gb`.
 
-3. Click the **Bench** tab. The panel keeps the **Vector** you set.
+3. Choose **File ▸ Bench**. The panel keeps the **Vector** you set.
 
 4. Untick `YA-Insert2`, so the repeat file replaces it.
 
@@ -140,7 +140,7 @@ Before you click anything, close every tab you do not need.
 
 1. Choose **File ▸ Open** and select `YA-short-Insert2.gb`.
 
-2. Click the **Bench** tab and untick `YA-Insert2`.
+2. Choose **File ▸ Bench** and untick `YA-Insert2`.
 
 3. Read the message where the order used to be.
 
@@ -199,7 +199,7 @@ Before you click anything, close every tab you do not need.
 
 1. Choose **File ▸ Open** and select `YA-gene.gb`.
 
-2. Click the **Bench** tab.
+2. Choose **File ▸ Bench**.
 
    > [!WARNING]
    > If you see a red line, **Nothing follows YA-Insert2: no other part starts with its last 40 bases or more. 1 of 4 parts were never reached.**, and **1 document left out** (the circular vector), ignore them: they come from the assembly above the designer looking at `YA-gene`, which shares no ends with the rest.
@@ -257,7 +257,7 @@ Exercises 6 to 9 repeat exercise 5 with records from NCBI instead of invented on
    > [!NOTE]
    > You see the record open as a tab of its own, `NM_000207`.
 
-4. Click the **Bench** tab, and click **Yeast assembly** at the top of the middle column.
+4. Choose **File ▸ Bench**, then click **Yeast assembly** at the top of the middle column.
 
 5. At the bottom, open **Design insert primers (Yeast assembly)**, set **Linearised vector** to `YA-Vector EcoRV fragment` and **Insert from** to `NM_000207`.
 
@@ -304,7 +304,7 @@ pRS416 (GenBank `U03450`, 4,898 bp) is a real yeast centromere vector with `URA3
    > [!NOTE]
    > You see a new tab, `PRS416 SmaI fragment`, linear.
 
-4. Click the **Bench** tab, then **Yeast assembly**. Open **Design insert primers (Yeast assembly)**, set **Linearised vector** to `PRS416 SmaI fragment`, **Insert from** to `NM_001183340` and **Insert** to `alcohol dehydrogenase ADH1 (CDS), 1–1,047, 1,047 bp`.
+4. Choose **File ▸ Bench**, then **Yeast assembly**. Open **Design insert primers (Yeast assembly)**, set **Linearised vector** to `PRS416 SmaI fragment`, **Insert from** to `NM_001183340` and **Insert** to `alcohol dehydrogenase ADH1 (CDS), 1–1,047, 1,047 bp`.
 
 5. Compare the two primers with this table. The tails are the polylinker around the SmaI site, so they read `CCC` and `GGG` at their ends:
 
@@ -381,7 +381,7 @@ Real constructs are rarely one insert: a promoter, a gene and a terminator go in
    > [!NOTE]
    > The CYC1 CDS is `1001..1330` and the next gene begins at 1,550, so the 200 bp between are the terminator.
 
-5. Click the **Bench** tab, then **Yeast assembly**. Open **Design insert primers (Yeast assembly)**, set **Linearised vector** to `PRS416 SmaI fragment`, **Insert from** to `ADH1` and **Insert** to `ADH1 promoter (misc_feature), 301..1,000, 700 bp`.
+5. Choose **File ▸ Bench**, then **Yeast assembly**. Open **Design insert primers (Yeast assembly)**, set **Linearised vector** to `PRS416 SmaI fragment`, **Insert from** to `ADH1` and **Insert** to `ADH1 promoter (misc_feature), 301..1,000, 700 bp`.
 
 6. Click **Add another insert**. Set **Insert 2 from** to `XXU50963` (the record's own name) and **Insert 2** to `GFP (CDS), 1..717, 717 bp`. Click **Add another insert** again, set **Insert 3 from** to `CYC1` and **Insert 3** to `CYC1 terminator (misc_feature), 1,331..1,530, 200 bp`.
 

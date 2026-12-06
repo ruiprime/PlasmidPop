@@ -461,7 +461,15 @@ describe('every way a tab closes saves it (#280)', () => {
     const { db, closes } = setUp();
     const stays = edited('pStays').id;
     const { id, last } = edited('pMenu');
-    render(<FileMenu doc={last} onOpenFile={() => undefined} onCompare={() => undefined} />);
+    render(
+      <FileMenu
+        doc={last}
+        onOpenFile={() => undefined}
+        onCompare={() => undefined}
+        onBrowseFiles={() => undefined}
+        onStorage={() => undefined}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Close' }));
     expect(editorStore.getState().documents.map((d) => d.documentId)).toEqual([stays]);

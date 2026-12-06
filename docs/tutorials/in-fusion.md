@@ -35,7 +35,7 @@ Before you click anything, close every tab you do not need.
    > [!TIP]
    > Open makes the cut vector a document of its own, which is what the designer asks for. A circle, `pIF-Vector`, has no ends to match.
 
-7. Click the **Bench** tab.
+7. Choose **File ▸ Bench**.
 
 8. Click **Gibson** at the top of the middle column.
 
@@ -114,7 +114,7 @@ The record is third-party data, so you fetch it; nothing in this folder contains
    > [!TIP]
    > A gene off NCBI has no cloning ends, so the primers will add them.
 
-4. Click the **Bench** tab.
+4. Choose **File ▸ Bench**.
 
 5. Click **Gibson** and open **Design insert primers**. The tails below are the In-Fusion ones (15 bases), so if you tried **NEBuilder HiFi** in exercise 1, click **In-Fusion** again.
 

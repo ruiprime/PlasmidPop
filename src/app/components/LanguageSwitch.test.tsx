@@ -22,19 +22,34 @@ it('uses the first supported browser language and falls back to English', () => 
 it('persists an explicit choice and resumes following the browser on request', () => {
   const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB']);
   render(<LanguageSwitch />);
-  const picker = screen.getByRole('combobox', { name: /Language/ });
-  fireEvent.change(picker, { target: { value: 'zh-CN' } });
+  const menu = screen.getByRole('button', { name: 'Language' });
+  fireEvent.click(menu);
+  expect(screen.getByRole('menuitemradio', { name: 'Follow system' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: '简体中文' }));
+  expect(menu).toHaveFocus();
+  expect(menu).toHaveTextContent('语言');
+  expect(menu).toHaveAttribute('aria-expanded', 'false');
   expect(localStorage.getItem('plasmidpop.language')).toBe('zh-CN');
   expect(document.documentElement.lang).toBe('zh-CN');
   fireEvent(window, new Event('languagechange'));
-  expect(picker).toHaveValue('zh-CN');
+  fireEvent.click(menu);
+  expect(screen.getByRole('menuitemradio', { name: '简体中文' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   expect(document.documentElement.lang).toBe('zh-CN');
-  fireEvent.change(picker, { target: { value: 'system' } });
+  fireEvent.click(screen.getByRole('menuitemradio', { name: '跟随系统' }));
   expect(localStorage.getItem('plasmidpop.language')).toBeNull();
   expect(document.documentElement.lang).toBe('en');
   languages.mockReturnValue(['zh-TW']);
   fireEvent(window, new Event('languagechange'));
-  expect(picker).toHaveValue('system');
-  expect(screen.getByRole('option', { name: '跟随系统' })).toHaveProperty('selected', true);
+  fireEvent.click(menu);
+  expect(screen.getByRole('menuitemradio', { name: '跟随系统' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   expect(document.documentElement.lang).toBe('zh-CN');
 });

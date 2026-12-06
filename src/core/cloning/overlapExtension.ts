@@ -1,3 +1,4 @@
+import { type CloningProblemReport } from './cloningMessage';
 import { type SeqDocument } from '../document';
 import { type Feature } from '../features';
 import { meltingTemperature } from '../primers/thermo';
@@ -89,7 +90,7 @@ export interface SoeJunction {
   readonly tm: number;
 }
 
-export interface SoeDesign {
+export interface SoeDesign extends CloningProblemReport {
   /** In ordering order: F1, R1, F2, R2, and so on. */
   readonly primers: readonly SoePrimer[];
   readonly junctions: readonly SoeJunction[];
@@ -100,7 +101,6 @@ export interface SoeDesign {
   /** What the outer primers amplify off it: the fragments end to end. */
   readonly product: SeqDocument | null;
   readonly warnings: readonly string[];
-  readonly problem: string | null;
 }
 
 function failure(problem: string, partial: Partial<SoeDesign> = {}): SoeDesign {
@@ -152,7 +152,10 @@ export function designOverlapExtension(
   };
   const prefix = options.primerPrefix ?? 'SOE ';
   const n = fragments.length;
-  if (n < 2) return failure('Choose at least two fragments to fuse.');
+  if (n < 2)
+    return failure('Choose at least two fragments to fuse.', {
+      problemMessage: { key: 'atLeastTwo' },
+    });
 
   const texts: string[] = [];
   for (const [i, f] of fragments.entries()) {
@@ -161,11 +164,23 @@ export function designOverlapExtension(
     if (text.length < opts.minAnneal * 2) {
       return failure(
         `Fragment ${i + 1} (${f.doc.name}) is ${text.length.toLocaleString()} bp, too short to fuse: a primer needs ${opts.minAnneal} bases at each end.`,
+        {
+          problemMessage: {
+            key: 'shortFragment',
+            values: {
+              index: i + 1,
+              name: f.doc.name,
+              length: text.length.toLocaleString(),
+              min: opts.minAnneal,
+            },
+          },
+        },
       );
     }
     if (/[^ACGT]/.test(text)) {
       return failure(
         `Fragment ${i + 1} (${f.doc.name}) has ambiguous bases, which primers cannot be designed over. Resolve them first.`,
+        { problemMessage: { key: 'ambiguousBases', values: { index: i + 1, name: f.doc.name } } },
       );
     }
     texts.push(text);
@@ -265,6 +280,7 @@ export function designOverlapExtension(
   const fused = extension.assembly?.product ?? null;
   if (fused === null) {
     return failure(extension.problem ?? 'The first-round products do not join into one molecule.', {
+      problemMessage: extension.problemMessage,
       primers,
       junctions,
       firstRound,

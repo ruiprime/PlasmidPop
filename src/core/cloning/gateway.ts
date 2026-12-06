@@ -1,3 +1,4 @@
+import type { CloningMessage } from './cloningMessage';
 import { type SeqDocument, createMetadata, fragmentFromRange } from '../document';
 import { type Feature, type Strand, createFeature, rangeSegment } from '../features';
 import { type Range, wrapPosition } from '../range';
@@ -181,6 +182,8 @@ export interface GatewayResult {
   readonly warnings: readonly string[];
   /** What stopped it; null when it worked. */
   readonly problem: string | null;
+  readonly problemMessage?: CloningMessage;
+  readonly warningMessages?: readonly CloningMessage[];
 }
 
 export interface GatewayOptions {
@@ -260,11 +263,12 @@ export function gateway(
   options: GatewayOptions = {},
 ): GatewayResult {
   const { from, to } = RECOMBINATION[reaction];
-  const fail = (problem: string): GatewayResult => ({
+  const fail = (problem: string, problemMessage: CloningMessage): GatewayResult => ({
     product: null,
     byproduct: null,
     warnings: [],
     problem,
+    problemMessage,
   });
 
   const inserts = attSites(insert).filter((s) => s.kind === from[0]);
@@ -273,16 +277,37 @@ export function gateway(
   if (inserts.length < 2) {
     return fail(
       `${insert.name} has ${inserts.length === 0 ? 'no' : 'only one'} ${named(from[0])} site annotated. A ${reaction} needs two, flanking the DNA to move; annotate them, or open a file that does.`,
+      {
+        key: 'insertSites',
+        values: {
+          name: insert.name,
+          amount: inserts.length === 0 ? 'no' : 'only one',
+          number: inserts.length,
+          kind: named(from[0]),
+          reaction,
+        },
+      },
     );
   }
   if (vectors.length < 2) {
     return fail(
       `${vector.name} has ${vectors.length === 0 ? 'no' : 'only one'} ${named(from[1])} site annotated. A ${reaction} needs two, flanking the cassette they replace.`,
+      {
+        key: 'vectorSites',
+        values: {
+          name: vector.name,
+          amount: vectors.length === 0 ? 'no' : 'only one',
+          number: vectors.length,
+          kind: named(from[1]),
+          reaction,
+        },
+      },
     );
   }
   if (inserts.length > 2 || vectors.length > 2) {
     return fail(
       `More than two sites of a kind: this runs one pair at a time, so a multisite reaction has to be done a fragment at a time.`,
+      { key: 'tooManySites' },
     );
   }
 
@@ -295,11 +320,23 @@ export function gateway(
   if (v1 === undefined || v2 === undefined) {
     return fail(
       `The sites do not pair: ${insert.name} has ${named(from[0])}${i1.number} and ${named(from[0])}${i2.number}, ${vector.name} has ${vectors.map((s) => named(from[1]) + s.number).join(' and ')}. Each number recombines only with its own.`,
+      {
+        key: 'unmatchedSites',
+        values: {
+          insert: insert.name,
+          vector: vector.name,
+          a: named(from[0]) + i1.number,
+          b: named(from[0]) + i2.number,
+          c: named(from[1]) + (vectors[0]?.number ?? ''),
+          d: named(from[1]) + (vectors[1]?.number ?? ''),
+        },
+      },
     );
   }
   if (i1.number === i2.number) {
     return fail(
       `${insert.name} carries ${named(from[0])}${i1.number} twice. The two sites must differ, or the reaction has no direction and the insert can go in either way round.`,
+      { key: 'duplicateSite', values: { insert: insert.name, site: named(from[0]) + i1.number } },
     );
   }
 
@@ -313,6 +350,15 @@ export function gateway(
   if (opposed[0] !== opposed[1]) {
     return fail(
       `${named(from[0])}${i1.number} and ${named(from[0])}${i2.number} of ${insert.name} do not lie the same way round as their partners in ${vector.name}: one pair is on the same strand and the other on opposite strands, which is not an exchange of the DNA between them. Check the sites' strands.`,
+      {
+        key: 'siteStrands',
+        values: {
+          a: named(from[0]) + i1.number,
+          b: named(from[0]) + i2.number,
+          insert: insert.name,
+          vector: vector.name,
+        },
+      },
     );
   }
   if (opposed[0] === true) return gateway(insert, vector.reverseComplement(), reaction, options);
@@ -323,6 +369,15 @@ export function gateway(
     const which = first === null ? i1 : i2;
     return fail(
       `${named(from[0])}${which.number} of ${insert.name} and its partner in ${vector.name} share no core of ${MIN_CORE} bases, so they would not recombine. Check they are the sites they are labelled as.`,
+      {
+        key: 'siteCore',
+        values: {
+          site: named(from[0]) + which.number,
+          insert: insert.name,
+          vector: vector.name,
+          min: MIN_CORE,
+        },
+      },
     );
   }
 
@@ -411,20 +466,25 @@ export function gateway(
 
   const warnings = gatewayWarnings(product, vector, reaction, first.core, second.core);
   if (rescue) {
-    warnings.push(
-      `The att sites of ${insert.name} are both drawn on one strand, so they do not say which piece moves, and their numbering would have made the clone the circle with the ccdB gene. The other circle is given as the clone instead: check the sites' strands if that is not what you expect.`,
-    );
+    warnings.push({
+      key: 'adjustedClone',
+      values: { name: insert.name },
+      text: `The att sites of ${insert.name} are both drawn on one strand, so they do not say which piece moves, and their numbering would have made the clone the circle with the ccdB gene. The other circle is given as the clone instead: check the sites' strands if that is not what you expect.`,
+    });
   }
   if (wanted.ccdB && !spare.ccdB) {
-    warnings.push(
-      `The circle the sites make the ${reaction === 'BP' ? 'entry' : 'expression'} clone carries a feature named ccdB and the other one does not, which is the wrong way round for a Gateway reaction: check that the att sites of ${insert.name} are numbered and drawn the way its map says, since they are what says which piece moves.`,
-    );
+    warnings.push({
+      key: 'unexpectedCcdb',
+      values: { clone: reaction === 'BP' ? 'entry' : 'expression', name: insert.name },
+      text: `The circle the sites make the ${reaction === 'BP' ? 'entry' : 'expression'} clone carries a feature named ccdB and the other one does not, which is the wrong way round for a Gateway reaction: check that the att sites of ${insert.name} are numbered and drawn the way its map says, since they are what says which piece moves.`,
+    });
   }
 
   return {
     product,
     byproduct,
-    warnings,
+    warnings: warnings.map((w) => w.text),
+    warningMessages: warnings,
     problem: null,
   };
 }
@@ -502,24 +562,32 @@ function unrolled(from: number, to: number, doc: SeqDocument): Range {
   return { start: from, end };
 }
 
+interface GatewayWarning extends CloningMessage {
+  readonly text: string;
+}
+
 /** What the reaction cannot settle but the bench will (#62). */
 function gatewayWarnings(
   product: SeqDocument,
   vector: SeqDocument,
   reaction: GatewayReaction,
   ...cores: readonly number[]
-): string[] {
-  const out: string[] = [];
+): GatewayWarning[] {
+  const out: GatewayWarning[] = [];
   if (vector.features.all().some((f) => /ccdb/i.test(f.name))) {
-    out.push(
-      `The ccdB cassette of ${vector.name} leaves on the byproduct, so ${reaction === 'BP' ? 'an entry' : 'an expression'} clone that grows in an ordinary strain is the one you want; a ccdB-resistant strain (DB3.1) grows both.`,
-    );
+    out.push({
+      key: 'ccdBByproduct',
+      values: { name: vector.name, clone: reaction === 'BP' ? 'an entry' : 'an expression' },
+      text: `The ccdB cassette of ${vector.name} leaves on the byproduct, so ${reaction === 'BP' ? 'an entry' : 'an expression'} clone that grows in an ordinary strain is the one you want; a ccdB-resistant strain (DB3.1) grows both.`,
+    });
   }
   for (const core of cores) {
     if (core < 15) {
-      out.push(
-        `One pair shares only ${core} bases, shorter than a full att core: check the sites are annotated over their whole length.`,
-      );
+      out.push({
+        key: 'shortCore',
+        values: { size: core },
+        text: `One pair shares only ${core} bases, shorter than a full att core: check the sites are annotated over their whole length.`,
+      });
     }
   }
   out.push(...frameWarnings(product));
@@ -532,7 +600,7 @@ function gatewayWarnings(
  * C-terminal fusion through one is in frame only if it was designed to be:
  * the commonest Gateway mistake, and one the sequence can answer.
  */
-function frameWarnings(product: SeqDocument): string[] {
+function frameWarnings(product: SeqDocument): GatewayWarning[] {
   const L = product.length;
   if (L === 0) return [];
   /** Distance forward from `x` to `y` round the circle. */
@@ -550,7 +618,7 @@ function frameWarnings(product: SeqDocument): string[] {
     })
     .filter((c): c is { name: string; start: number; end: number } => c !== null);
 
-  const out: string[] = [];
+  const out: GatewayWarning[] = [];
   for (const site of attSites(product)) {
     const start = site.range.start % L;
     const end = site.range.end % L;
@@ -573,9 +641,16 @@ function frameWarnings(product: SeqDocument): string[] {
     if (before === null || after === null || before.name === after.name) continue;
     const gap = forward(before.end, after.start);
     if (gap % 3 !== 0) {
-      out.push(
-        `${before.name} and ${after.name} are ${gap.toLocaleString()} bases apart across att${site.kind}${site.number}, which is not a multiple of three, so the fusion is out of frame.`,
-      );
+      out.push({
+        key: 'fusionFrame',
+        values: {
+          before: before.name,
+          after: after.name,
+          gap: gap.toLocaleString(),
+          site: `att${site.kind}${site.number}`,
+        },
+        text: `${before.name} and ${after.name} are ${gap.toLocaleString()} bases apart across att${site.kind}${site.number}, which is not a multiple of three, so the fusion is out of frame.`,
+      });
     }
   }
   return out;

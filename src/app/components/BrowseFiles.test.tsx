@@ -2,11 +2,16 @@
 import { says } from '@/test/tagMessage';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-import { type DocumentSummary, RECENT_FILES_LIMIT, REMOVAL_HOLD_MS } from '@/storage';
+import {
+  type DocumentSummary,
+  RECENT_FILES_LIMIT,
+  REMOVAL_HOLD_MS,
+  SCRATCH_LIFETIME_DAYS,
+} from '@/storage';
 
 import { editorStore } from '../state/editorStore';
 import { persistence } from '../state/persistence';
-import { EmptyState } from './EmptyState';
+import { StoredFilesDialog } from './StoredFilesDialog';
 import { RemovalNotice } from './RemovalNotice';
 
 function row(id: string, over: Partial<DocumentSummary> = {}): DocumentSummary {
@@ -34,17 +39,11 @@ const made = (id: string, parent: string, over: Partial<DocumentSummary> = {}) =
     ...over,
   });
 
-async function show(rows: DocumentSummary[]) {
+async function browse(rows: DocumentSummary[], onClose = vi.fn()): Promise<HTMLElement> {
   vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
   vi.spyOn(persistence, 'listStored').mockResolvedValue(rows);
-  render(<EmptyState />);
-  await act(() => Promise.resolve());
-  await act(() => Promise.resolve());
-}
-
-async function browse(rows: DocumentSummary[]): Promise<HTMLElement> {
-  await show(rows);
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
+  render(<StoredFilesDialog view="browse" onClose={onClose} />);
+  await settle();
   return screen.getByRole('dialog', { name: 'All files' });
 }
 
@@ -65,31 +64,6 @@ afterEach(() => {
   editorStore.dismissRemovalNotice();
 });
 
-describe('Recent files is capped (item 111)', () => {
-  it('lists the newest kept files up to the limit, with a way to the rest', async () => {
-    const rows = Array.from({ length: RECENT_FILES_LIMIT + 3 }, (_, i) => row(`f${i}`));
-    await show(rows);
-    const recent = screen.getByRole('region', { name: 'Recent files' });
-    expect(names(recent)).toEqual(rows.slice(0, RECENT_FILES_LIMIT).map((r) => r.id));
-    expect(screen.getByRole('button', { name: 'Browse all files…' })).toBeInTheDocument();
-  });
-
-  it('offers the browse button even when everything is already on the page', async () => {
-    await show([row('f1'), row('f2')]);
-    expect(screen.getByRole('button', { name: 'Browse all files…' })).toBeInTheDocument();
-  });
-
-  it('offers no browse button while nothing is stored', async () => {
-    await show([]);
-    expect(screen.queryByRole('button', { name: 'Browse all files…' })).toBeNull();
-  });
-
-  it('offers it for unkept documents that Recent files does not show', async () => {
-    await show([row('f1'), made('p1', 'A')]);
-    expect(screen.getByRole('button', { name: 'Browse all files…' })).toBeInTheDocument();
-  });
-});
-
 describe('the Browse all files panel (item 111)', () => {
   const rows = [
     row('pUC19', { fileName: 'puc19.gb', length: 2686, updatedAt: 3000 }),
@@ -98,12 +72,19 @@ describe('the Browse all files panel (item 111)', () => {
     ...Array.from({ length: RECENT_FILES_LIMIT }, (_, i) => row(`x${i}`, { updatedAt: 10 })),
   ];
 
+  it('can browse an empty library', async () => {
+    const dialog = await browse([]);
+    expect(within(dialog).getByText('Nothing is stored.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('searchbox')).toBeEnabled();
+    expect(within(dialog).queryByRole('listitem')).toBeNull();
+  });
+
   it('lists everything stored, kept and unkept, newest first', async () => {
     const dialog = await browse([...rows, made('p1', 'A')]);
     expect(names(dialog).slice(0, 3)).toEqual(['pUC19', 'Insert', 'pET28']);
     expect(names(dialog)).toHaveLength(rows.length + 1);
-    expect(within(dialog).getByRole('status')).toHaveTextContent(
-      `${(rows.length + 1).toString()} documents`,
+    expect(within(dialog).getByText(`${(rows.length + 1).toString()} documents`)).toHaveRole(
+      'status',
     );
   });
 
@@ -200,26 +181,90 @@ describe('the Browse all files panel (item 111)', () => {
     expect(keep).toHaveBeenCalledWith(['p1']);
   });
 
-  it('closes with Close and with Escape', async () => {
-    const dialog = await browse(rows);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it.each(['Close', 'Escape'])('requests dismissal with %s', async (method) => {
+    const close = vi.fn();
+    const dialog = await browse(rows, close);
+    if (method === 'Close') fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    else fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe('unkept documents in the file manager', () => {
+  it('prunes expired documents before reading the library', async () => {
+    const prune = vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
+    const list = vi.spyOn(persistence, 'listStored').mockResolvedValue([]);
+    render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
+    await settle();
+    expect(prune).toHaveBeenCalledBefore(list);
+  });
+
+  it('lists each document once and shows the unkept count separately', async () => {
+    const dialog = await browse([row('pKept'), row('pMade', { kind: 'scratch' })]);
+    expect(within(dialog).getByText('pKept')).toBeInTheDocument();
+    expect(within(dialog).getByText('pMade')).toBeInTheDocument();
+    const unkept = within(dialog).getByText('Unkept (1)').closest('details');
+    expect(unkept).not.toHaveAttribute('open');
+    expect(unkept).not.toContainElement(within(dialog).getByText('pMade'));
+  });
+
+  it('omits the unkept notice when every document is kept', async () => {
+    const dialog = await browse([row('pKept')]);
+    expect(within(dialog).queryByText(/^Unkept \(/)).toBeNull();
+  });
+
+  it('keeps one unkept row, removes one, and offers to keep them all', async () => {
+    const keep = vi.spyOn(persistence, 'keepStored').mockResolvedValue();
+    const remove = vi.spyOn(persistence, 'removeStoredWithUndo').mockResolvedValue(1);
+    const dialog = await browse([row('pA', { kind: 'scratch' }), row('pB', { kind: 'scratch' })]);
+    const item = within(dialog).getByText('pA').closest('li') as HTMLElement;
+    fireEvent.click(within(item).getByRole('button', { name: 'Keep' }));
+    expect(keep).toHaveBeenLastCalledWith(['pA']);
+    fireEvent.click(within(item).getByRole('button', { name: 'Remove' }));
+    expect(remove).toHaveBeenCalledWith(['pA'], 'Removed "pA".');
+    const unkept = within(dialog).getByText('Unkept (2)');
+    fireEvent.click(unkept);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep all' }));
+    expect(keep).toHaveBeenLastCalledWith(['pA', 'pB']);
+    await settle();
+  });
+
+  it('opens an unkept row from the main list', async () => {
+    const open = vi.spyOn(persistence, 'openStored').mockResolvedValue();
+    const dialog = await browse([row('pMade', { kind: 'scratch' })]);
+    fireEvent.click(within(dialog).getByRole('button', { name: /^pMade/ }));
+    await settle();
+    expect(open).toHaveBeenCalledWith('pMade');
+  });
+
+  it('offers to keep only unkept documents due within the week', async () => {
+    const keep = vi.spyOn(persistence, 'keepStored').mockResolvedValue();
+    const day = 24 * 60 * 60 * 1000;
+    const dialog = await browse([
+      row('pOld', { kind: 'scratch', updatedAt: Date.now() - (SCRATCH_LIFETIME_DAYS - 3) * day }),
+      row('pNew', { kind: 'scratch' }),
+    ]);
+    const notice = within(dialog).getByText(/1 unkept document will be removed from this browser/);
+    fireEvent.click(within(notice).getByRole('button', { name: 'Keep it' }));
+    expect(keep).toHaveBeenCalledWith(['pOld']);
+    await settle();
+  });
+
+  it('does not offer to keep expiring documents when none is near expiry', async () => {
+    const dialog = await browse([row('pNew', { kind: 'scratch' }), row('pKept', { updatedAt: 0 })]);
+    expect(within(dialog).queryByText(/will be removed from this browser/)).toBeNull();
   });
 });
 
 describe('scratch products of one parent are one row (item 111)', () => {
-  it('shows "3 products of AF025746" collapsed in Unkept, opening to the three', async () => {
-    await show([
+  it('shows "3 products of AF025746" as a collapsed group in the main list', async () => {
+    await browse([
       made('p1', 'AF025746'),
       made('p2', 'AF025746'),
       made('p3', 'AF025746'),
       made('lone', 'Other'),
     ]);
-    const unkept = screen.getByText('Unkept (4)').closest('details') as HTMLElement;
-    const heading = within(unkept).getByText('3 products of AF025746');
+    const heading = screen.getByText('3 products of AF025746');
     const group = heading.closest('details') as HTMLElement;
     expect(heading.closest('details')?.open).toBe(false);
     expect(
@@ -228,13 +273,13 @@ describe('scratch products of one parent are one row (item 111)', () => {
         .map((li) => li.textContent),
     ).toHaveLength(3);
     // The one with a parent of its own stays a plain row.
-    expect(within(unkept).getByText('lone')).toBeInTheDocument();
+    expect(screen.getByText('lone')).toBeInTheDocument();
   });
 
   it('keeps and removes a whole group', async () => {
     const keep = vi.spyOn(persistence, 'keepStored').mockResolvedValue();
     const remove = vi.spyOn(persistence, 'removeStoredWithUndo').mockResolvedValue(1);
-    await show([made('p1', 'A'), made('p2', 'A')]);
+    await browse([made('p1', 'A'), made('p2', 'A')]);
     const group = screen.getByText('2 products of A').closest('details') as HTMLElement;
     fireEvent.click(within(group).getByRole('button', { name: 'Keep all' }));
     expect(keep).toHaveBeenCalledWith(['p1', 'p2']);
@@ -242,7 +287,7 @@ describe('scratch products of one parent are one row (item 111)', () => {
     expect(remove).toHaveBeenCalledWith(['p1', 'p2'], 'Removed 2 documents.');
   });
 
-  it('groups in the browse panel too, ticks a group at once, and opens it when searching', async () => {
+  it('ticks a group at once and shows individual matches when searching', async () => {
     const remove = vi.spyOn(persistence, 'removeStoredWithUndo').mockResolvedValue(1);
     const rows = [
       made('p1', 'A', { name: 'ligation 1' }),
@@ -391,7 +436,7 @@ describe('the Undo toast (item 111)', () => {
   it('refreshes the listing when it comes and goes', async () => {
     const list = vi.spyOn(persistence, 'listStored').mockResolvedValue([]);
     vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
-    render(<EmptyState />);
+    render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
     const before = list.mock.calls.length;

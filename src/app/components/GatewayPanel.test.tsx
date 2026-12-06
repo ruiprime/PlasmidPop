@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { SeqDocument, createFeature, rangeSegment } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { DEFAULT_BENCH } from '../state/benchSettings';
 import { editorStore } from '../state/editorStore';
@@ -100,5 +101,17 @@ describe('GatewayPanel', () => {
       fireEvent.change(screen.getByLabelText('destination vector'), { target: { value: ids[1] } });
     });
     expect(screen.getByText(/pGene has no attL site annotated/)).toBeInTheDocument();
+    const language = getLanguagePreference();
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      expect(screen.getByText(/pGene 中标注了 0 个 attL 位点/)).toBeInTheDocument();
+      expect(screen.getByLabelText('目标载体')).toHaveValue(ids[1]);
+    } finally {
+      act(() => {
+        setLanguagePreference(language);
+      });
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
   type SeqDocument,
@@ -59,6 +60,7 @@ export function ProtocolDialog({
   onClose,
   download = downloadText,
 }: Props) {
+  const { t, i18n } = useTranslation('bench', { keyPrefix: 'protocol' });
   const gel = useGelOptions();
   const { primers } = usePrimerCollection();
   const [vectorNg, setVectorNg] = useState('50');
@@ -156,21 +158,21 @@ export function ProtocolDialog({
         aria-labelledby="protocol-title"
       >
         <h2 id="protocol-title" className="dialog__title">
-          {isRoute ? 'Route protocol' : 'Protocol'} for {doc.name}
+          {t(isRoute ? 'routeTitle' : 'title', { name: doc.name })}
         </h2>
         <div className="dialog__body">
           {protocol === null ? (
-            <p>This document carries no record of how it was made.</p>
+            <p>{t('missingRecord')}</p>
           ) : (
             <>
               {partNames.length > 0 && (
                 <div className="protocol__inputs">
                   <label className="panel__field">
-                    <span>Vector, ng</span>
+                    <span>{t('vector')}</span>
                     <input
                       className="panel__number"
                       inputMode="decimal"
-                      aria-label="Vector ng"
+                      aria-label={t('vectorLabel')}
                       value={vectorNg}
                       onChange={(e) => {
                         setVectorNg(e.target.value);
@@ -178,12 +180,12 @@ export function ProtocolDialog({
                     />
                   </label>
                   <label className="panel__field">
-                    <span>Insert : vector</span>
+                    <span>{t('ratio')}</span>
                     <input
                       className="panel__number"
                       inputMode="decimal"
-                      aria-label="Insert to vector ratio"
-                      placeholder="default"
+                      aria-label={t('ratioLabel')}
+                      placeholder={t('default')}
                       value={ratio}
                       onChange={(e) => {
                         setRatio(e.target.value);
@@ -192,11 +194,11 @@ export function ProtocolDialog({
                   </label>
                   {partNames.map((name) => (
                     <label key={name} className="panel__field">
-                      <span>{name}, ng/µL</span>
+                      <span>{t('concentration', { name })}</span>
                       <input
                         className="panel__number"
                         inputMode="decimal"
-                        aria-label={`Concentration of ${name}`}
+                        aria-label={t('concentrationLabel', { name })}
                         value={conc[name] ?? ''}
                         onChange={(e) => {
                           setConc({ ...conc, [name]: e.target.value });
@@ -206,9 +208,12 @@ export function ProtocolDialog({
                   ))}
                 </div>
               )}
+              {i18n.resolvedLanguage !== 'en' && (
+                <p className="panel__note">{t('reportLanguage')}</p>
+              )}
               <iframe
                 className="protocol__preview"
-                title={isRoute ? 'Route protocol preview' : 'Protocol preview'}
+                title={t(isRoute ? 'routePreview' : 'preview')}
                 sandbox=""
                 srcDoc={html}
               />
@@ -217,7 +222,7 @@ export function ProtocolDialog({
         </div>
         <div className="dialog__actions">
           <button type="button" className="button" onClick={onClose}>
-            Close
+            {t('close')}
           </button>
           <button
             type="button"
@@ -227,7 +232,7 @@ export function ProtocolDialog({
               save('md');
             }}
           >
-            Download Markdown
+            {t('download', { format: 'Markdown' })}
           </button>
           <button
             type="button"
@@ -237,7 +242,7 @@ export function ProtocolDialog({
               save('html');
             }}
           >
-            Download HTML
+            {t('download', { format: 'HTML' })}
           </button>
         </div>
       </div>

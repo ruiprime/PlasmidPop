@@ -33,6 +33,9 @@ export interface WrongClone {
   readonly name: string;
   /** What happened in the tube, one sentence. */
   readonly why: string;
+  /** The distinguishing part name, kept verbatim in localized descriptions. */
+  readonly insertName?: string;
+  readonly uncutVector?: boolean;
   readonly molecule: SeqDocument;
 }
 
@@ -82,6 +85,7 @@ export function emptyVectorClone(vector: SeqDocument | DigestFragment): WrongClo
         vector instanceof SeqDocument && vector.isCircular
           ? 'The vector went through uncut, with no insert.'
           : 'The vector closed on itself, with no insert.',
+      uncutVector: vector instanceof SeqDocument && vector.isCircular,
       molecule,
     },
   ];
@@ -91,14 +95,8 @@ interface Candidate {
   readonly kind: WrongCloneKind;
   readonly name: string;
   readonly why: string;
+  readonly insertName?: string;
   readonly order: readonly DigestFragment[];
-}
-
-/** The name of the insert as the shelf shows it, when there is more than one to tell apart. */
-function insertName(parts: readonly DigestFragment[], vectorIndex: number, i: number): string {
-  const inserts = parts.filter((_, k) => k !== vectorIndex);
-  const part = parts[i];
-  return inserts.length > 1 && part !== undefined ? ` (${defaultFragmentName(part)})` : '';
 }
 
 function candidates(parts: readonly DigestFragment[], vectorIndex: number): Candidate[] {
@@ -106,6 +104,11 @@ function candidates(parts: readonly DigestFragment[], vectorIndex: number): Cand
   if (vector === undefined) return [];
   const out: Candidate[] = [];
   const inserts = parts.map((_, i) => i).filter((i) => i !== vectorIndex);
+  const namedInsert = (description: string, part: DigestFragment) => {
+    if (inserts.length === 1) return { name: description };
+    const insertName = defaultFragmentName(part);
+    return { name: `${description} (${insertName})`, insertName };
+  };
   const withInsert = (
     i: number,
     replacement: readonly DigestFragment[],
@@ -129,7 +132,7 @@ function candidates(parts: readonly DigestFragment[], vectorIndex: number): Cand
           if (p === undefined) continue;
           out.push({
             kind,
-            name: `Insert reversed${insertName(parts, vectorIndex, i)}`,
+            ...namedInsert('Insert reversed', p),
             why: 'The insert went in the other way round.',
             order: withInsert(i, [flipFragment(p)]),
           });
@@ -141,7 +144,7 @@ function candidates(parts: readonly DigestFragment[], vectorIndex: number): Cand
           if (p === undefined) continue;
           out.push({
             kind,
-            name: `Two inserts, head to tail${insertName(parts, vectorIndex, i)}`,
+            ...namedInsert('Two inserts, head to tail', p),
             why: 'Two copies of the insert went in one after the other, the same way round.',
             order: withInsert(i, [p, p]),
           });
@@ -153,7 +156,7 @@ function candidates(parts: readonly DigestFragment[], vectorIndex: number): Cand
           if (p === undefined) continue;
           out.push({
             kind,
-            name: `Two inserts, head to head${insertName(parts, vectorIndex, i)}`,
+            ...namedInsert('Two inserts, head to head', p),
             why: 'Two copies of the insert went in, the second turned round, so they meet head to head.',
             order: withInsert(i, [p, flipFragment(p)]),
           });
@@ -165,7 +168,7 @@ function candidates(parts: readonly DigestFragment[], vectorIndex: number): Cand
           if (p === undefined) continue;
           out.push({
             kind,
-            name: `Two inserts, tail to tail${insertName(parts, vectorIndex, i)}`,
+            ...namedInsert('Two inserts, tail to tail', p),
             why: 'Two copies of the insert went in, the first turned round, so they meet tail to tail.',
             order: withInsert(i, [flipFragment(p), p]),
           });
@@ -195,16 +198,16 @@ export function ligationWrongClones(
   const out: WrongClone[] = [...emptyVectorClone(vector)];
   const seen = new Set<string>([product.sequence.toString()]);
   for (const c of out) seen.add(c.molecule.sequence.toString());
-  for (const c of candidates(parts, vectorIndex)) {
-    if (!assemblyJunctions(c.order, true).every((j) => j.compatible)) continue;
-    const molecule = ligate(c.order, {
-      name: `${product.name}: ${c.name.toLowerCase()}`,
+  for (const { order, ...description } of candidates(parts, vectorIndex)) {
+    if (!assemblyJunctions(order, true).every((j) => j.compatible)) continue;
+    const molecule = ligate(order, {
+      name: `${product.name}: ${description.name.toLowerCase()}`,
       circular: true,
     });
     const text = molecule.sequence.toString();
     if (seen.has(text)) continue;
     seen.add(text);
-    out.push({ kind: c.kind, label: LABELS[c.kind], name: c.name, why: c.why, molecule });
+    out.push({ ...description, label: LABELS[description.kind], molecule });
   }
   return out;
 }
@@ -213,9 +216,12 @@ export function ligationWrongClones(
 export function wrongLanes(all: readonly WrongClone[]): {
   readonly shown: readonly WrongClone[];
   readonly omitted: readonly string[];
+  readonly omittedClones: readonly WrongClone[];
 } {
+  const omittedClones = all.slice(MAX_WRONG_LANES);
   return {
     shown: all.slice(0, MAX_WRONG_LANES),
-    omitted: all.slice(MAX_WRONG_LANES).map((c) => c.name),
+    omitted: omittedClones.map((c) => c.name),
+    omittedClones,
   };
 }

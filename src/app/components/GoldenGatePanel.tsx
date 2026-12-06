@@ -1,3 +1,5 @@
+import { methodMessage } from './methodMessage';
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 
 import {
@@ -6,7 +8,6 @@ import {
   type GoldenGateOptions,
   goldenGateEnzymes,
   defaultGoldenGateEnzyme,
-  describeDropped,
   getEnzyme,
   goldenGate,
   goldenGateSeed,
@@ -26,6 +27,7 @@ import { useTube } from './tube';
 
 /** One part in the order the reaction puts them, with the overhang it joins on. */
 function OrderRow({ part, index }: { readonly part: AssembledPart; readonly index: number }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const { fragment, flipped } = part;
   return (
     <li className="part">
@@ -33,11 +35,11 @@ function OrderRow({ part, index }: { readonly part: AssembledPart; readonly inde
       <span className="part__text">
         <span className="part__name">
           {fragment.source}
-          {flipped ? ' (flipped)' : ''}
+          {flipped ? t('flipped') : ''}
         </span>
         <span className="part__detail">{fragment.sequence.length.toLocaleString()} bp</span>
       </span>
-      <span className="end__overhang" data-tip="The overhang this part joins on">
+      <span className="end__overhang" data-tip={t('joinTip')}>
         {fragment.left.overhang.toUpperCase()}
       </span>
     </li>
@@ -45,12 +47,16 @@ function OrderRow({ part, index }: { readonly part: AssembledPart; readonly inde
 }
 
 function DroppedRow({ dropped }: { readonly dropped: DroppedFragment }) {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   return (
     <li className="gg__dropped">
       <span className="gg__dropped-size">
         {dropped.fragment.sequence.length.toLocaleString()} bp
       </span>{' '}
-      of {dropped.fragment.source} {describeDropped(dropped)}.
+      {t(dropped.reason === 'site' ? 'droppedSite' : 'droppedBlunt', {
+        source: dropped.fragment.source,
+        enzyme: dropped.enzyme ?? t('unnamedEnzyme'),
+      })}
     </li>
   );
 }
@@ -62,6 +68,7 @@ function DroppedRow({ dropped }: { readonly dropped: DroppedFragment }) {
  * would do.
  */
 export function GoldenGatePanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'methods' });
   const { documents, shelf, bench, enzymeSetInfo, fidelityTable } = useEditorState();
   const settings = bench.goldenGate;
   // The default comes from the enzyme set in use, so it follows an imported
@@ -124,7 +131,7 @@ export function GoldenGatePanel() {
     const trimmed = name.trim();
     const run = goldenGate(docs, trimmed === '' ? options : { ...options, name: trimmed });
     if (run.assembly === null) {
-      editorStore.fail(run.problem ?? 'The parts do not assemble.');
+      editorStore.fail(methodMessage(t, run.problem ?? t('noAssembly'), run.problemMessage));
       return;
     }
     analytics.track('cloning', 'golden-gate', enzymeEventLabel(enzyme));
@@ -155,12 +162,7 @@ export function GoldenGatePanel() {
   };
 
   if (ingredients.length === 0) {
-    return (
-      <p className="panel__note">
-        Open the destination vector and the parts to put in it, or shelve them from a digest in the
-        Cloning tab, then choose the enzyme they were designed for.
-      </p>
-    );
+    return <p className="panel__note">{t('goldenEmpty')}</p>;
   }
 
   const assembly = result?.assembly ?? null;
@@ -180,7 +182,7 @@ export function GoldenGatePanel() {
       />
       <div className="panel__controls">
         <label className="panel__field panel__field--row">
-          <span>Enzyme</span>
+          <span>{t('enzyme')}</span>
           <select
             className="panel__select"
             value={enzymeName}
@@ -196,16 +198,16 @@ export function GoldenGatePanel() {
           </select>
         </label>
         <label className="panel__field panel__field--row">
-          <span>and</span>
+          <span>{t('and')}</span>
           <select
             className="panel__select"
-            aria-label="Second enzyme"
+            aria-label={t('second')}
             value={secondName}
             onChange={(e) => {
               setSecondName(e.target.value);
             }}
           >
-            <option value="">no other</option>
+            <option value="">{t('noOther')}</option>
             {goldenGateEnzymes()
               .filter((e) => e.name !== enzymeName)
               .map((e) => (
@@ -221,22 +223,22 @@ export function GoldenGatePanel() {
         ingredients={ingredients}
         excluded={excluded}
         onToggle={toggle}
-        label="Documents in the Golden Gate"
+        label={t('goldenTube')}
       />
 
       {enzyme === undefined ? (
-        <p className="panel__note">Choose a Type IIS enzyme.</p>
+        <p className="panel__note">{t('chooseType')}</p>
       ) : docs.length === 0 ? (
-        <p className="panel__note">Tick the documents to put in the tube.</p>
+        <p className="panel__note">{t('tickDocs')}</p>
       ) : assembly !== null ? (
         <>
           <p className="panel__note">
-            {assembly.order.length === 1
-              ? '1 part closes on itself'
-              : `${assembly.order.length} parts join`}{' '}
-            into a {assembly.product.length.toLocaleString()} bp circle, in this order:
+            {t(assembly.order.length === 1 ? 'selfAssembled' : 'assembled', {
+              count: assembly.order.length,
+              size: assembly.product.length.toLocaleString(),
+            })}
           </p>
-          <ol className="part-list" aria-label="Assembly order">
+          <ol className="part-list" aria-label={t('order')}>
             {assembly.order.map((p, i) => (
               <OrderRow
                 key={`${p.fragment.source}-${p.fragment.range.start}-${i}`}
@@ -246,7 +248,9 @@ export function GoldenGatePanel() {
             ))}
           </ol>
           <ProductSummary product={assembly.product} />
-          <AssemblyWarnings texts={assembly.warnings.map((w) => w.text)} />
+          <AssemblyWarnings
+            texts={assembly.warnings.map((w) => methodMessage(t, w.text, w.message))}
+          />
           {/* What a measured end-joining table says about the same
               junctions (#68), beside the design rules above. */}
           <FidelityReport
@@ -255,16 +259,14 @@ export function GoldenGatePanel() {
           />
         </>
       ) : (
-        <p className="panel__error">{result?.problem}</p>
+        <p className="panel__error">
+          {result && methodMessage(t, result.problem ?? t('noAssembly'), result.problemMessage)}
+        </p>
       )}
 
       {result !== null && result.dropped.length > 0 && (
         <details className="gg__left-out">
-          <summary>
-            {result.dropped.length === 1
-              ? '1 piece left out'
-              : `${result.dropped.length} pieces left out`}
-          </summary>
+          <summary>{t('leftOut', { count: result.dropped.length })}</summary>
           <ul>
             {result.dropped.map((d, i) => (
               <DroppedRow key={`${d.fragment.source}-${i}`} dropped={d} />
@@ -279,7 +281,7 @@ export function GoldenGatePanel() {
             className="panel__search"
             type="text"
             placeholder={assembly.product.name}
-            aria-label="Name of the Golden Gate product"
+            aria-label={t('goldenName')}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -289,13 +291,13 @@ export function GoldenGatePanel() {
             <button
               type="button"
               className="button button--primary button--small"
-              aria-label="Assemble by Golden Gate"
-              data-tip="Open the product as a new document"
+              aria-label={t('goldenAssemble')}
+              data-tip={t('openTip')}
               onClick={() => {
                 assemble();
               }}
             >
-              Assemble
+              {t('assemble')}
             </button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,6 +11,7 @@ import {
   type WrongClone,
   withLineage,
 } from '@/core';
+import { getLanguagePreference, setLanguagePreference } from '@/i18n';
 
 import { cloneCheckFromParts, forgetCloneChecks, registerCloneCheck } from '../cloneCheck';
 import { forgetPanels, rememberPanel } from '../state/panelMemory';
@@ -71,6 +72,26 @@ describe('Protocol dialog (#215)', () => {
     expect(frame.getAttribute('srcdoc')).not.toContain('<th>µL</th>');
     fireEvent.change(screen.getByLabelText('Concentration of insA'), { target: { value: '10' } });
     expect(screen.getByTitle('Protocol preview').getAttribute('srcdoc')).toContain('<th>µL</th>');
+  });
+
+  it('labels the English report when the open dialog switches to Chinese', () => {
+    const language = getLanguagePreference();
+    render(<ProtocolDialog doc={made} onClose={noop} />);
+    const preview = screen.getByTitle('Protocol preview').getAttribute('srcdoc');
+    try {
+      act(() => {
+        setLanguagePreference('zh-CN');
+      });
+      expect(screen.getByRole('dialog', { name: 'pMade 的实验方案' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '下载 HTML' })).toBeEnabled();
+      expect(screen.getByLabelText('insA 的浓度')).toBeInTheDocument();
+      expect(screen.getByText('预览和下载的实验方案正文均为英文。')).toBeVisible();
+      expect(screen.getByTitle('实验方案预览')).toHaveAttribute('srcdoc', preview);
+    } finally {
+      act(() => {
+        setLanguagePreference(language);
+      });
+    }
   });
 
   it('lists the tab’s clone-check design, when it has one for these bases (item 120)', () => {

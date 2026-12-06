@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { BENCH_REACTIONS } from '../state/cloningReaction';
 import { editorStore } from '../state/editorStore';
@@ -13,59 +14,50 @@ import { ModularPanel } from './ModularPanel';
 import { LigationPanel } from './LigationPanel';
 import { ShelfPanel } from './ShelfPanel';
 
-const HEADINGS = {
-  ligation: ['Ligation', "in the shelf's order"],
-  'golden-gate': ['Golden Gate', 'one pot, one enzyme'],
-  modular: ['Modular cloning', 'a standard, a plan'],
-  gibson: ['Gibson', 'no enzyme, matching ends'],
-  soe: ['Overlap PCR', 'fuse by PCR, tails that overlap'],
-  gateway: ['Gateway', 'att sites, no enzyme'],
-  yeast: ['Yeast assembly', 'in vivo, by homology'],
-} as const;
-
 /**
- * The Cloning Bench (item 49): a full-width page in the tab strip for what
+ * The Cloning Bench (item 49): a full-width workspace for what
  * works across documents. Three columns: the parts on the shelf, the
  * reaction that joins them, and what it makes. The sidebar's Cloning tab
  * keeps what works on the document in front (Digest, PCR, Mutate), because
  * those draw on its views.
  */
 export function Bench() {
+  const { t } = useTranslation('bench');
   const { bench } = useEditorState();
   const reaction = bench.reaction;
-  const [title, note] = HEADINGS[reaction];
   // The product column is filled by the reaction panel, through a portal.
   const [productSlot, setProductSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className="bench" aria-label="Cloning Bench">
-      <section className="bench__column bench__parts" aria-label="Parts">
+    <div className="bench" aria-label={t('title')}>
+      <section className="bench__column bench__parts" aria-label={t('parts')}>
         <ShelfPanel />
       </section>
-      <section className="bench__column bench__reaction" aria-label="Reaction">
+      <section className="bench__column bench__reaction" aria-label={t('reaction')}>
         <div className="panel__section">
-          <div className="segmented" role="group" aria-label="Reaction">
-            {BENCH_REACTIONS.map((r) => (
+          <p className="panel__note">{t('intro')}</p>
+          <div className="segmented bench__methods" role="group" aria-label={t('reaction')}>
+            {BENCH_REACTIONS.map((method) => (
               <button
-                key={r.value}
+                key={method}
                 type="button"
                 className={`segmented__button${
-                  reaction === r.value ? ' segmented__button--active' : ''
+                  reaction === method ? ' segmented__button--active' : ''
                 }`}
-                aria-pressed={reaction === r.value}
-                data-tip={r.title}
+                aria-pressed={reaction === method}
+                data-tip={t(`reactions.${method}.tip`)}
                 onClick={() => {
-                  editorStore.setCloningReaction(r.value);
+                  editorStore.setCloningReaction(method);
                 }}
               >
-                {r.label}
+                {t(`reactions.${method}.label`)}
               </button>
             ))}
           </div>
         </div>
         <div className="panel__section">
           <h3 className="panel__heading">
-            {title}
-            <span className="panel__heading-note">{note}</span>
+            {t(`reactions.${reaction}.heading`)}
+            <span className="panel__heading-note">{t(`reactions.${reaction}.note`)}</span>
           </h3>
           <BenchProductSlot.Provider value={productSlot}>
             {reaction === 'ligation' && <LigationPanel />}
@@ -78,11 +70,12 @@ export function Bench() {
           </BenchProductSlot.Provider>
         </div>
       </section>
-      <section
-        className="bench__column bench__product"
-        aria-label="What it makes"
-        ref={setProductSlot}
-      />
+      <section className="bench__column bench__product" aria-label={t('output')}>
+        <div className="bench__preview" ref={setProductSlot} />
+        <p className="panel__note bench__placeholder">
+          {t(reaction === 'modular' ? 'product.modularPreview' : 'product.empty')}
+        </p>
+      </section>
     </div>
   );
 }

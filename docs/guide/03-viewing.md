@@ -40,9 +40,7 @@ below, so it is never squeezed to a sliver.
   not imposed on the other one. On a window narrower still the sidebar moves
   under the editor, and its top edge is a handle too; its height is kept
   apart from its width beside the editor.
-- On a window up to about 1160 px wide the **File**, **Format** and **Edits**
-  buttons show icons, the logo shows its mark, and the size appears under the
-  document name. Hover a button to see its name or hover a shortened document
+- The menu names stay visible on narrow windows. Hover a shortened document
   name to see it in full.
 - **Format ▸ Reset the layout** puts the map, the sequence and the sidebar
   back to the sizes they started at, and opens the sidebar if it is closed.
@@ -77,6 +75,10 @@ message arrived.
   history) are for making things and are not offered on a phone.
 - The toolbar keeps the name, the size and shape of the molecule and the
   **File** menu, so a document can still be downloaded or sent on as a link.
+  Tap **File ▸ Recent files** to reopen a document. Tap **Browse all files…**
+  in that submenu to search the files saved in this browser. Tap **File ▸ Bench**
+  to open the [cloning workspace](12-cloning.md#the-bench). Scroll down from
+  the shelf to the reaction and product preview.
 - **Tap a feature** on the map to select it. Its name comes back if the ring
   had no room for it and stays until you tap somewhere else, which is what
   hovering does with a mouse. Tapping a feature's name does the same, with

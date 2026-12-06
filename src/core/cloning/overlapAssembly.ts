@@ -1,3 +1,4 @@
+import { type CloningMessage, type CloningProblemReport } from './cloningMessage';
 import { type SeqDocument } from '../document';
 import { type Range } from '../range';
 import { reverseComplement } from '../sequence';
@@ -7,7 +8,7 @@ import {
   type OverlapOptions,
   type OverlapPrimer,
   KIT_NAMES,
-  homologyVectorProblem,
+  homologyVectorIssue,
   primerPair,
   KIT_OVERLAP,
   OVERLAP_DEFAULTS,
@@ -56,13 +57,12 @@ export interface InsertPrimers {
   readonly amplicon: SeqDocument | null;
 }
 
-export interface MultiOverlapDesign {
+export interface MultiOverlapDesign extends CloningProblemReport {
   readonly kit: OverlapKit;
   readonly overlap: number;
   readonly inserts: readonly InsertPrimers[];
   readonly product: SeqDocument | null;
   readonly warnings: readonly string[];
-  readonly problem: string | null;
 }
 
 /** Bases of a junction's homology that the next insert's forward primer carries. */
@@ -84,7 +84,12 @@ export function designMultiOverlapPrimers(
       ? clampYeastOverlap(options.overlap ?? YEAST_OVERLAP.default)
       : KIT_OVERLAP[kit];
   const split = options.split ?? 'both';
-  const fail = (problem: string, made: readonly InsertPrimers[] = []): MultiOverlapDesign => ({
+  const fail = (
+    problem: string,
+    made: readonly InsertPrimers[] = [],
+    problemMessage?: CloningMessage,
+  ): MultiOverlapDesign => ({
+    problemMessage,
     kit,
     overlap,
     inserts: made,
@@ -93,9 +98,9 @@ export function designMultiOverlapPrimers(
     problem,
   });
 
-  if (inserts.length === 0) return fail('Choose at least one insert.');
-  const unfit = homologyVectorProblem(vector, kit, overlap);
-  if (unfit !== null) return fail(unfit);
+  if (inserts.length === 0) return fail('Choose at least one insert.', [], { key: 'needInsert' });
+  const unfit = homologyVectorIssue(vector, kit, overlap);
+  if (unfit !== null) return fail(unfit.problem, [], unfit.problemMessage);
 
   const texts = inserts.map((i) => {
     const forwardStrand = i.template.subsequence(i.region);
@@ -106,12 +111,22 @@ export function designMultiOverlapPrimers(
     if (text.length < opts.minAnneal * 2) {
       return fail(
         `Insert ${n + 1} (${name}) is ${text.length.toLocaleString()} bp, too short to amplify: a primer needs ${opts.minAnneal} bases at each end.`,
+        [],
+        {
+          key: 'shortInsert',
+          values: { index: n + 1, name, length: text.length.toLocaleString(), min: opts.minAnneal },
+        },
       );
     }
     // The homology at a junction is read from both of its inserts.
     if (inserts.length > 1 && text.length < overlap) {
       return fail(
         `Insert ${n + 1} (${name}) is ${text.length.toLocaleString()} bp, shorter than the ${overlap} bases of homology its junction is made of.`,
+        [],
+        {
+          key: 'shortInsertOverlap',
+          values: { index: n + 1, name, length: text.length.toLocaleString(), min: overlap },
+        },
       );
     }
   }
@@ -168,6 +183,7 @@ export function designMultiOverlapPrimers(
     return fail(
       assembly.problem ?? 'The amplicons and the vector do not close into a circle.',
       made,
+      assembly.problemMessage,
     );
   }
 

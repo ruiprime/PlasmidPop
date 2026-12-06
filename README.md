@@ -80,8 +80,9 @@ compares with SnapGene, ApE, Benchling and Serial Cloner:
 - **Made from**: every product records how it was made, kept in the GenBank
   file it is saved to, and a SnapGene file's own history is read into the
   same tree.
-- **Several documents at once**, each in its own tab, with the file list and
-  the Bench as tabs of their own.
+- **Several documents at once**, each in its own tab.
+  Reopen stored documents from **File ▸ Recent files**, or open the
+  cloning workspace from **File ▸ Bench**.
 - **Share** a document as a link that carries it whole in the URL fragment,
   so the sequence goes to the person you send it to without being uploaded
   anywhere. There is no backend at all.
@@ -91,7 +92,7 @@ compares with SnapGene, ApE, Benchling and Serial Cloner:
   reader.
 
 The **user guide** lives in [`docs/guide`](./docs/guide/README.md) and
-opens inside the app from the **?** button at the right of the toolbar.
+opens inside the app from **Help** in the menu bar.
 Start with [Getting started](./docs/guide/01-getting-started.md).
 Hands-on cloning and analysis exercises with sample files are the
 [tutorials](./docs/tutorials/README.md), also published at

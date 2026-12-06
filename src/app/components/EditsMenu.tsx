@@ -13,17 +13,12 @@ import { goToChange, useEditDiff, useIdentityChange } from '../state/editDiff';
 import { useEditorState } from '../state/useEditorStore';
 import { useBindingLabel } from './useAltKey';
 import { useMenu } from './useMenu';
-import { ToolbarContent } from './ToolbarIcon';
 
 /**
  * The baselines that can be picked directly; "marked" is set by the action
  * below them, and "compared" by Compare with…'s Mark in the views.
  */
-const CHOICES: readonly { baseline: EditsBaseline; title: string }[] = [
-  { baseline: 'off', title: 'Leave the sequence view unmarked' },
-  { baseline: 'opened', title: 'Mark everything changed since this document was opened' },
-  { baseline: 'saved', title: 'Mark everything changed since the last download' },
-];
+const CHOICES = ['off', 'opened', 'saved'] as const;
 
 /**
  * Picks what the sequence view marks changes against, like tracked changes.
@@ -38,7 +33,7 @@ export function EditsMenu() {
   const editsBaseline = effectiveEditsBaseline(state);
   const diff = useEditDiff();
   const identity = useIdentityChange();
-  const { open, toggle, close, ref } = useMenu();
+  const { open, toggle, close, ref } = useMenu({ closeOnFocusOutside: true });
   const editsKey = useBindingLabel('toggle-edits');
   const nextKey = useBindingLabel('next-change');
   const previousKey = useBindingLabel('next-change', true);
@@ -50,70 +45,65 @@ export function EditsMenu() {
 
   const on = editsBaseline !== 'off';
   // A rename or a change of shape marks no base but is a change all the same (#31).
-  const summary = [describeEditDiff(diff), describeIdentityChange(identity)]
+  const summary = [describeEditDiff(diff, t), describeIdentityChange(identity, t)]
     .filter((part) => part !== '')
     .join(' · ');
-  const label = editsBaselineLabel(editsBaseline, compared?.name ?? null);
+  const label = editsBaselineLabel(editsBaseline, compared?.name ?? null, t);
   const status = !on
-    ? 'Changes are not marked'
+    ? t('revision.noMarks')
     : summary === ''
-      ? `No changes ${editsBaseline === 'compared' ? `from ${compared?.name ?? ''}` : label.toLowerCase()}`
-      : `${label}: ${summary}`;
+      ? editsBaseline === 'compared'
+        ? t('revision.unchangedFrom', { name: compared?.name ?? '' })
+        : t('revision.unchanged', { baseline: label.toLowerCase() })
+      : t('revision.tally', { baseline: label, summary });
 
-  const choices: readonly { baseline: EditsBaseline; title: string }[] =
-    compared === null
-      ? CHOICES
-      : [
-          ...CHOICES,
-          {
-            baseline: 'compared',
-            title: `Mark what this document has that ${compared.name} does not`,
-          },
-        ];
+  const choices: readonly EditsBaseline[] = compared === null ? CHOICES : [...CHOICES, 'compared'];
 
   return (
     <div className="menu edits" ref={ref}>
       <button
         type="button"
-        className="button"
-        data-tip={`${status}. Click to choose what changes are measured from; ${editsKey} turns the marks off and on.`}
+        className="toolbar__command"
+        data-tip={t(editsKey ? 'revision.menuTip' : 'revision.menuTipUnbound', {
+          status,
+          key: editsKey,
+        })}
         aria-label={t('edits')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggle}
       >
-        <ToolbarContent icon="edits">{t('edits')}</ToolbarContent>
+        {t('edits')}
         {on && summary !== '' && (
           <span className="edits__dot" data-tip={summary}>
             {' '}
             •
           </span>
-        )}{' '}
-        <span className="button__caret">▾</span>
+        )}
       </button>
       {open && (
-        <div className="menu__list" role="menu" aria-label="Mark changes">
+        <div className="menu__list" role="menu" aria-label={t('revision.markChanges')}>
           {choices.map((choice) => (
             <button
-              key={choice.baseline}
+              key={choice}
               type="button"
               role="menuitemradio"
-              aria-checked={editsBaseline === choice.baseline}
+              aria-checked={editsBaseline === choice}
               className="menu__item"
-              data-tip={choice.title}
+              data-tip={t(`revision.${choice}Tip`, { name: compared?.name ?? '' })}
               onClick={() => {
                 close();
-                analytics.track('edits', 'baseline', choice.baseline);
-                editorStore.setEditsBaseline(choice.baseline);
+                analytics.track('edits', 'baseline', choice);
+                editorStore.setEditsBaseline(choice);
               }}
             >
-              <span>{editsBaselineLabel(choice.baseline, compared?.name ?? null)}</span>
+              <span>{editsBaselineLabel(choice, compared?.name ?? null, t)}</span>
               <span className="menu__shortcut">
-                {editsBaseline === choice.baseline ? '✓' : ''}
+                {editsBaseline === choice ? '✓' : ''}
                 {/* A copy falls back to the file it came from, so only a
                     document that came from nowhere has nothing to compare to. */}
-                {choice.baseline === 'saved' && savedDoc === null && origin === null
-                  ? ' never downloaded'
+                {choice === 'saved' && savedDoc === null && origin === null
+                  ? ` ${t('revision.notDownloaded')}`
                   : ''}
               </span>
             </button>
@@ -123,13 +113,13 @@ export function EditsMenu() {
             type="button"
             role="menuitem"
             className="menu__item"
-            data-tip="Measure from the document as it is now; everything up to here counts as unchanged"
+            data-tip={t('revision.markHereTip')}
             onClick={() => {
               close();
               editorStore.markEditsFromHere();
             }}
           >
-            <span>Mark from here</span>
+            <span>{t('revision.markHere')}</span>
             <span className="menu__shortcut">{editsBaseline === 'marked' ? '✓' : ''}</span>
           </button>
           <div className="menu__separator" />
@@ -138,13 +128,13 @@ export function EditsMenu() {
             role="menuitem"
             className="menu__item"
             disabled={stops.length === 0}
-            data-tip="Select the next marked change after the cursor, going round at the end"
+            data-tip={t('revision.nextTip')}
             onClick={() => {
               close();
               goToChange(1);
             }}
           >
-            <span>Next change</span>
+            <span>{t('revision.next')}</span>
             <span className="menu__shortcut">{nextKey}</span>
           </button>
           <button
@@ -152,17 +142,17 @@ export function EditsMenu() {
             role="menuitem"
             className="menu__item"
             disabled={stops.length === 0}
-            data-tip="Select the marked change before the cursor, going round at the start"
+            data-tip={t('revision.previousTip')}
             onClick={() => {
               close();
               goToChange(-1);
             }}
           >
-            <span>Previous change</span>
+            <span>{t('revision.previous')}</span>
             <span className="menu__shortcut">{previousKey}</span>
           </button>
           <div className="menu__separator" />
-          <p className="edits__summary">{summary === '' ? 'Nothing marked' : summary}</p>
+          <p className="edits__summary">{summary === '' ? t('revision.empty') : summary}</p>
         </div>
       )}
     </div>

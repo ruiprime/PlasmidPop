@@ -24,7 +24,7 @@ The shelf keeps its parts from one exercise to the next, so each exercise says w
 5. Click **Add** on the **2,640 bp** row.
 
    > [!NOTE]
-   > You see **Added ✓** and the Bench count goes to 1.
+   > You see **Added ✓**. The shelf now holds one fragment.
 
 6. In the insert's tab open the **Enzymes** tab, click **Hide all**, and tick **EcoRI** and **BamHI**.
 
@@ -32,7 +32,7 @@ The shelf keeps its parts from one exercise to the next, so each exercise says w
    > You see **801**, 11 and 7 bp. The 11 and 7 bp pieces are the padding with a blunt end; the 801 bp piece is `EcoRI 5′ AATT` to `BamHI 5′ GATC` and carries `synthORF1`.
 
 7. **Add** the 801 bp piece.
-8. Open the **Bench** tab and choose **Ligation**. Untick nothing; keep **Circular product** ticked.
+8. Choose **File ▸ Bench**, then select **Ligation**. Untick nothing; keep **Circular product** ticked.
 
    > [!NOTE]
    > You see two parts on the shelf, the backbone first, then the insert.

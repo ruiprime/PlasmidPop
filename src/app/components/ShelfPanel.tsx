@@ -1,4 +1,7 @@
-import { type AssemblyPart, describeEnd, flipFragment } from '@/core';
+import { useTranslation } from 'react-i18next';
+
+import { type AssemblyPart, flipFragment } from '@/core';
+import { describeMapEnd } from '@/view/mapText';
 
 import { editorStore } from '../state/editorStore';
 import { useEditorState } from '../state/useEditorStore';
@@ -15,18 +18,19 @@ function ShelfRow({
   readonly index: number;
   readonly count: number;
 }) {
+  const { t, i18n } = useTranslation('bench', { keyPrefix: 'shelf' });
+  const { t: mapT } = useTranslation('map');
   const f = part.fragment;
+  const partNumber = { index: index + 1 };
   return (
     <li className="part">
       <span className="part__index">{index + 1}</span>
       <span className="part__text">
-        <span className="part__name">
-          {name}
-          {part.flipped ? ' (flipped)' : ''}
-        </span>
+        <span className="part__name">{part.flipped ? t('flippedName', { name }) : name}</span>
         <span className="part__detail">
-          {f.sequence.length.toLocaleString()} bp · {describeEnd(f.left)} → {describeEnd(f.right)}
-          {f.dephosphorylated === true ? ' · dephosphorylated' : ''}
+          {f.sequence.length.toLocaleString(i18n.language)} bp · {describeMapEnd(f.left, mapT)} →{' '}
+          {describeMapEnd(f.right, mapT)}
+          {f.dephosphorylated === true && ` · ${t('dephosphorylated')}`}
         </span>
       </span>
       <span className="part__actions">
@@ -34,8 +38,8 @@ function ShelfRow({
           type="button"
           className="button button--quiet button--small"
           aria-pressed={f.dephosphorylated === true}
-          data-tip="Dephosphorylate (CIP, rSAP): the part can no longer be ligated to itself or to another dephosphorylated part"
-          aria-label={`Dephosphorylate part ${index + 1}`}
+          data-tip={t('dephosphorylateTip')}
+          aria-label={t('dephosphorylate', partNumber)}
           onClick={() => {
             editorStore.setShelfPartDephosphorylated(part.id, f.dephosphorylated !== true);
           }}
@@ -45,8 +49,8 @@ function ShelfRow({
         <button
           type="button"
           className="button button--quiet button--small"
-          data-tip="Turn this fragment around (reverse complement)"
-          aria-label={`Flip part ${index + 1}`}
+          data-tip={t('flipTip')}
+          aria-label={t('flip', partNumber)}
           onClick={() => {
             editorStore.flipShelfPart(part.id, flipFragment(f));
           }}
@@ -57,7 +61,7 @@ function ShelfRow({
           type="button"
           className="button button--quiet button--small"
           disabled={index === 0}
-          aria-label={`Move part ${index + 1} up`}
+          aria-label={t('moveUp', partNumber)}
           onClick={() => {
             editorStore.moveShelfPart(part.id, -1);
           }}
@@ -68,7 +72,7 @@ function ShelfRow({
           type="button"
           className="button button--quiet button--small"
           disabled={index === count - 1}
-          aria-label={`Move part ${index + 1} down`}
+          aria-label={t('moveDown', partNumber)}
           onClick={() => {
             editorStore.moveShelfPart(part.id, 1);
           }}
@@ -78,7 +82,7 @@ function ShelfRow({
         <button
           type="button"
           className="button button--quiet button--small"
-          aria-label={`Remove part ${index + 1}`}
+          aria-label={t('remove', partNumber)}
           onClick={() => {
             editorStore.removeFromShelf(part.id);
           }}
@@ -101,28 +105,23 @@ function ShelfRow({
  * the one-pot reactions work their own order out and ignore both.
  */
 export function ShelfPanel() {
+  const { t } = useTranslation('bench', { keyPrefix: 'shelf' });
   const { shelf } = useEditorState();
   const names = shelfIngredients(shelf);
   const total = shelf.reduce((n, p) => n + p.fragment.sequence.length, 0);
   return (
     <div className="panel__section">
       <h3 className="panel__heading">
-        Shelf
+        {t('heading')}
         {shelf.length > 0 && (
-          <span className="panel__heading-note">
-            {shelf.length} {shelf.length === 1 ? 'part' : 'parts'}, {total.toLocaleString()} bp
-          </span>
+          <span className="panel__heading-note">{t('count', { count: shelf.length, total })}</span>
         )}
       </h3>
       {shelf.length === 0 ? (
-        <p className="panel__note">
-          Nothing collected yet. Add fragments from a digest in the sidebar's Cloning tab, or click
-          one in a view there; shelve a PCR product from its panel. They stay here while you open
-          other files, and across reloads, and every reaction on the Bench can use them.
-        </p>
+        <p className="panel__note">{t('empty')}</p>
       ) : (
         <>
-          <ol className="part-list shelf-list" aria-label="Shelf">
+          <ol className="part-list shelf-list" aria-label={t('heading')}>
             {shelf.map((part, i) => (
               <ShelfRow
                 key={part.id}
@@ -142,7 +141,7 @@ export function ShelfPanel() {
                   editorStore.clearShelf();
                 }}
               >
-                Clear shelf
+                {t('clear')}
               </button>
             </div>
           </div>

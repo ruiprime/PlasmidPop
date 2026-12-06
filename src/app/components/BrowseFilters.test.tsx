@@ -7,7 +7,7 @@ import { type DocumentSummary } from '@/storage';
 import { editorStore } from '../state/editorStore';
 import { persistence } from '../state/persistence';
 import { MAX_OPEN_AT_ONCE } from './BrowseFilesDialog';
-import { EmptyState } from './EmptyState';
+import { StoredFilesDialog } from './StoredFilesDialog';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
@@ -38,10 +38,10 @@ const made = (id: string, parent: string, over: Partial<DocumentSummary> = {}): 
 async function browse(rows: DocumentSummary[]): Promise<HTMLElement> {
   vi.spyOn(persistence, 'pruneScratch').mockResolvedValue(0);
   vi.spyOn(persistence, 'listStored').mockResolvedValue(rows);
-  render(<EmptyState />);
+  render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
   await act(() => Promise.resolve());
   await act(() => Promise.resolve());
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
+
   return screen.getByRole('dialog', { name: 'All files' });
 }
 
@@ -208,10 +208,10 @@ describe('Browse all files: filters (#491, stage C)', () => {
       list.mockResolvedValue(rows.filter((r) => r.id !== 'u2'));
       return Promise.resolve(1);
     });
-    render(<EmptyState />);
+    render(<StoredFilesDialog view="browse" onClose={vi.fn()} />);
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
-    fireEvent.click(screen.getByRole('button', { name: 'Browse all files…' }));
+
     const dialog = screen.getByRole('dialog', { name: 'All files' });
     filterBy(dialog, 'Made from', 'cdseguid=A');
     expect(listed(dialog).sort()).toEqual(['the 2 products of A', 'u1', 'u2']);

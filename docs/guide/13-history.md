@@ -233,8 +233,8 @@ such row: its history starts at the contents of the file it came from.
 
 ## Elsewhere
 
-- The **▾** next to **Undo** and **Redo** in the toolbar opens a short
-  version of the same list as a menu.
+- Open **Edit** for **Undo**, **Redo** and a short version of the same
+  history list.
 - `Ctrl+Z` and `Ctrl+Shift+Z` step one change at a time. See
   [Editing the sequence](04-editing.md) and
   [Keyboard shortcuts](14-shortcuts.md).
@@ -277,5 +277,5 @@ and reopens with an empty list.
 
 The history lives only in this browser. It is not written to the files you
 download or into share links (the [Made from](#made-from) tree is: it
-belongs to the molecule, not to the editing session), and **Remove** on the start screen deletes it
+belongs to the molecule, not to the editing session), and **Remove** in **Browse all files…** deletes it
 with the document; closing a tab does not.
