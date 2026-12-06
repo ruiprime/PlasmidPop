@@ -16,6 +16,7 @@ import {
   CircularLayout,
   FIT_VIEWPORT,
   changeAt,
+  clampViewport,
   cutSiteAt,
   featureAtLane,
   fitRange,
@@ -35,7 +36,7 @@ import { drawableFeatures } from '@/view/visibleFeatures';
 
 import { readCircularTheme } from './circularTheme';
 import { MAP_ZOOM_STEP, MapZoomControls } from './MapZoomControls';
-import { useMapWheelRotation } from './useMapWheelRotation';
+import { useMapTrackpad } from './useMapTrackpad';
 
 /** Square side of the map in the review, wide enough for the label ring. */
 const SIZE = 380;
@@ -194,15 +195,24 @@ export function DiffMap({
     drawnLabels.current = labels;
   }, [doc, diff, cutSites, drawing, size, hovered, pointed, hover, t, i18n.language]);
 
-  useMapWheelRotation(
-    canvasRef,
-    drawing.layout.radius,
-    (angle) => {
+  const zoomBy = (factor: number): void => {
+    const bounds = drawing.layout.bounds;
+    setViewport((current) => {
+      const view = clampViewport(current, bounds);
+      return zoomToArc(view, bounds, view.zoom * factor);
+    });
+    setHover(NO_HOVER);
+  };
+  useMapTrackpad(canvasRef, {
+    radius: drawing.layout.radius,
+    hasTouchContact: () => pointers.current.size > 0,
+    zoomBy,
+    rotateBy: (angle) => {
       setViewport((current) => rotateMap(current, (current.rotation ?? 0) + angle));
       setHover(NO_HOVER);
     },
-    explore,
-  );
+    enabled: explore,
+  });
 
   const point = (
     e: ReactPointerEvent<HTMLCanvasElement> | ReactMouseEvent<HTMLCanvasElement>,
@@ -382,9 +392,7 @@ export function DiffMap({
       <MapZoomControls
         zoom={layout.zoom}
         maxZoom={layout.maxZoom}
-        onZoomBy={(factor) => {
-          setViewport(zoomToArc(layout.viewport, layout.bounds, layout.zoom * factor));
-        }}
+        onZoomBy={zoomBy}
         rotation={{
           radians: layout.viewport.rotation ?? 0,
           onChange: (angle) => {

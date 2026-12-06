@@ -56,7 +56,7 @@ import { drawableFeatures } from '@/view/visibleFeatures';
 import { selectionBetween } from '../editing';
 import { readCircularTheme } from './circularTheme';
 import { MAP_ZOOM_STEP, MapZoomControls } from './MapZoomControls';
-import { useMapWheelRotation } from './useMapWheelRotation';
+import { useMapTrackpad } from './useMapTrackpad';
 import { selectChange, useEditDiff } from '../state/editDiff';
 import { editorStore } from '../state/editorStore';
 import { withHighlighted } from '../state/enzymeHighlight';
@@ -317,11 +317,23 @@ export function CircularMapView({ doc }: Props) {
     };
   }, []);
 
-  useMapWheelRotation(canvasRef, layout.radius, (angle) => {
+  const zoomBy = (factor: number): void => {
     const current = viewportRef.current;
-    commit(rotateMap(current, (current.rotation ?? 0) + angle));
+    const next = zoomToArc(current, layout.bounds, current.zoom * factor);
+    if (next !== current) commit(next);
     setHover(NO_HOVER);
     hideFollowTooltip();
+  };
+  useMapTrackpad(canvasRef, {
+    radius: layout.radius,
+    hasTouchContact: () => contacts.current.size > 0,
+    zoomBy,
+    rotateBy: (angle) => {
+      const current = viewportRef.current;
+      commit(rotateMap(current, (current.rotation ?? 0) + angle));
+      setHover(NO_HOVER);
+      hideFollowTooltip();
+    },
   });
 
   // Keep a click on the map under the pointer. An off-screen position picked
@@ -733,10 +745,7 @@ export function CircularMapView({ doc }: Props) {
       <MapZoomControls
         zoom={layout.zoom}
         maxZoom={layout.maxZoom}
-        onZoomBy={(factor) => {
-          const current = viewportRef.current;
-          commit(zoomToArc(current, layout.bounds, current.zoom * factor));
-        }}
+        onZoomBy={zoomBy}
         rotation={{
           radians: layout.viewport.rotation ?? 0,
           onChange: (angle) => {

@@ -93,6 +93,12 @@ const last = () => {
   return p;
 };
 
+function safariGesture(canvas: HTMLCanvasElement, type: string, scale: number): Event {
+  const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale });
+  fireEvent(canvas, event);
+  return event;
+}
+
 describe('DiffMap explore (#80)', () => {
   it('brings back the label of a hovered feature, cut site or label, and lets it go', () => {
     const canvas = setup();
@@ -133,6 +139,33 @@ describe('DiffMap explore (#80)', () => {
     expect(fit).toBeDisabled();
   });
 
+  it('applies Safari pinch scales relative to the start of each gesture', () => {
+    const canvas = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const startingScale = last().layout.zoom;
+    expect(safariGesture(canvas, 'gesturestart', 1).defaultPrevented).toBe(true);
+    expect(safariGesture(canvas, 'gesturechange', 1.5).defaultPrevented).toBe(true);
+    expect(last().layout.zoom).toBeCloseTo(startingScale * 1.5);
+    fireEvent.wheel(canvas, { deltaY: -30, ctrlKey: true });
+    expect(last().layout.zoom).toBeCloseTo(startingScale * 1.5);
+    act(() => {
+      safariGesture(canvas, 'gesturechange', 1.75);
+      safariGesture(canvas, 'gesturechange', 2);
+    });
+    expect(last().layout.zoom).toBeCloseTo(startingScale * 2);
+    expect(safariGesture(canvas, 'gestureend', 2).defaultPrevented).toBe(true);
+    expect(last().layout.zoom).toBeCloseTo(startingScale * 2);
+
+    safariGesture(canvas, 'gesturestart', 1);
+    safariGesture(canvas, 'gesturechange', 0.5);
+    safariGesture(canvas, 'gestureend', 0.5);
+    expect(last().layout.zoom).toBeCloseTo(startingScale);
+    const { viewport, cy, radius } = last().layout;
+    expect(viewport.panX).toBe(0);
+    expect(cy - radius).toBeGreaterThan(0);
+    expect(cy - radius).toBeLessThan(SIZE);
+  });
+
   it.each([0, 1])('keeps the zoomed arc still when dragging with mouse button %i', (button) => {
     const canvas = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
@@ -157,9 +190,17 @@ describe('DiffMap explore (#80)', () => {
     expect(last().layout.viewport.panX).toBeGreaterThan(before.panX);
     const second = { ...finger, pointerId: 2, clientX: CENTRE.clientX - 20 };
     fireEvent.pointerDown(canvas, second);
+    // Direct touches already drive the map through pointer events on iPadOS.
+    safariGesture(canvas, 'gesturestart', 1);
+    safariGesture(canvas, 'gesturechange', 1.5);
+    expect(last().layout.zoom).toBe(before.zoom);
     fireEvent.pointerMove(canvas, { ...second, clientX: CENTRE.clientX - 30 });
     fireEvent.pointerMove(canvas, { ...second, clientX: CENTRE.clientX - 60 });
     expect(last().layout.zoom).toBeGreaterThan(before.zoom);
+    const touchedScale = last().layout.zoom;
+    safariGesture(canvas, 'gesturechange', 2);
+    safariGesture(canvas, 'gestureend', 2);
+    expect(last().layout.zoom).toBe(touchedScale);
     fireEvent.pointerUp(canvas, second);
     fireEvent.pointerUp(canvas, finger);
   });
@@ -211,5 +252,12 @@ describe('DiffMap explore (#80)', () => {
     expect(last().hoveredFeatureId).toBeNull();
     expect(last().layout.zoom).toBe(1);
     expect(last().layout.pointAt(0, last().layout.radius)).toEqual(originalPoint);
+    const pinch = new WheelEvent('wheel', { ctrlKey: true, deltaY: -40, cancelable: true });
+    fireEvent(canvas, pinch);
+    expect(pinch.defaultPrevented).toBe(false);
+    expect(safariGesture(canvas, 'gesturestart', 1).defaultPrevented).toBe(false);
+    safariGesture(canvas, 'gesturechange', 2);
+    safariGesture(canvas, 'gestureend', 2);
+    expect(last().layout.zoom).toBe(1);
   });
 });

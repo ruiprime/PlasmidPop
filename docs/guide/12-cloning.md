@@ -312,7 +312,8 @@ On a phone, scroll through the same sections from top to bottom.
 - **what it makes** on the right, once the parts go together: the product's
   map, drawn as the editor draws one, with the check digest's cuts marked
   on it. Hover a feature or a cut site to bring back a label the ring had no
-  room for. Scroll over the map to rotate it. The toolbar above it provides
+  room for. Rotate the map with the mouse wheel or a two-finger scroll on
+  a trackpad. Spread or pinch two fingers on the trackpad to zoom. The toolbar above it provides
   sliders for zoom and rotation, **+**/**−** zoom steps and **Fit** for
   the whole circle. Double-click a feature to fit it. On a touch screen,
   pinch to zoom or drag anywhere with one finger to pan the zoomed map.

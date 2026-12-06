@@ -534,6 +534,56 @@ describe('CircularMapView zoom toolbar', () => {
     expect(rotation.value).toBe(initialRotation);
   });
 
+  it('zooms the upper arc on a trackpad pinch while two-finger scrolling still rotates', () => {
+    const canvas = setup();
+    const rotation = slider('Map rotation');
+    fireEvent.change(rotation, { target: { value: '90' } });
+    const docId = editorStore.getState().documentId;
+    const viewport = () => {
+      const map = recallView(docId).map;
+      if (!map) throw new Error('map view was not remembered');
+      return map.viewport;
+    };
+
+    // Displaced from the centre so cursor-anchored page zoom would move the arc sideways.
+    const pinch = new WheelEvent('wheel', {
+      ctrlKey: true,
+      deltaY: -20,
+      clientX: 80,
+      clientY: 400,
+      cancelable: true,
+    });
+    fireEvent(canvas, pinch);
+    expect(pinch.defaultPrevented).toBe(true);
+    const enlarged = viewport();
+    expect(enlarged.zoom).toBeGreaterThan(1);
+    expect(enlarged.panX).toBe(0);
+    expect(enlarged.panY).toBeGreaterThan(0);
+    expect(rotation).toHaveValue('90');
+
+    fireEvent.wheel(canvas, { deltaX: 60 });
+    expect(viewport().zoom).toBe(enlarged.zoom);
+    expect(rotation).not.toHaveValue('90');
+    const scrolled = rotation.value;
+    fireEvent.wheel(canvas, { deltaY: 20, ctrlKey: true });
+    expect(viewport().zoom).toBeLessThan(enlarged.zoom);
+    expect(rotation).toHaveValue(scrolled);
+  });
+
+  it('stops trackpad zoom at the same bounds as the toolbar', () => {
+    const canvas = setup();
+    const zoom = slider('Zoom level');
+    fireEvent.wheel(canvas, { deltaY: 30, ctrlKey: true });
+    expect(button('Zoom out')).toBeDisabled();
+    expect(zoom).toHaveValue(zoom.min);
+    fireEvent.change(zoom, { target: { value: zoom.max } });
+    fireEvent.wheel(canvas, { deltaY: -30, ctrlKey: true });
+    expect(button('Zoom in')).toBeDisabled();
+    expect(zoom).toHaveValue(zoom.max);
+    fireEvent.wheel(canvas, { deltaY: 30, ctrlKey: true });
+    expect(button('Zoom in')).toBeEnabled();
+  });
+
   it('rotates drawing and hit testing together when the rotation slider moves', () => {
     const canvas = setup();
     fireEvent.change(slider('Map rotation'), { target: { value: '180' } });

@@ -401,10 +401,11 @@ backbone in through the lanes, so they are not lost under a feature.
   leader.
 - **Click** empty space — inside the circle, or outside it — to clear the
   selection.
-- **Scroll** over the map to rotate it at the current zoom. The **←** and **→**
-  buttons and the rotation slider in the top toolbar also turn the map.
-- Use **−**, **+** or the zoom slider to move from the whole circle to a
-  close-up of the arc. Scroll in the close-up to follow the sequence around
+- With the pointer over the map, scroll the mouse wheel or slide two fingers
+  in the same direction on the trackpad to rotate at the current zoom. The **←**
+  and **→** buttons and the rotation slider also turn the map.
+- On a trackpad, spread two fingers apart to zoom in on the arc or pinch them
+  together to zoom out. You can also use **−**, **+** or the zoom slider. Scroll in the close-up to follow the sequence around
   the ring. **Sel** fits the selected bases and **Fit** shows the whole map.
 - **Double-click** empty space to zoom in one step. On a touch screen,
   **pinch** to zoom about your fingers, or drag empty space with one finger

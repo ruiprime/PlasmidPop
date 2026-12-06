@@ -105,14 +105,15 @@ it has.
 
 ## Map
 
-| Input                            | Action                  |
-| -------------------------------- | ----------------------- |
-| Wheel over the map               | Rotate the map          |
-| Drag along the backbone          | Select a range of bases |
-| Pinch on a touch screen          | Zoom about the fingers  |
-| Drag empty space with one finger | Pan when zoomed in      |
-| Double-click a feature           | Zoom to fit it          |
-| Double-click elsewhere           | Zoom in one step        |
+| Input                                          | Action                  |
+| ---------------------------------------------- | ----------------------- |
+| Mouse wheel or two-finger scroll on a trackpad | Rotate the map          |
+| Spread or pinch two fingers on a trackpad      | Zoom in or out          |
+| Drag along the backbone                        | Select a range of bases |
+| Pinch on a touch screen                        | Zoom about the fingers  |
+| Drag empty space with one finger               | Pan when zoomed in      |
+| Double-click a feature                         | Zoom to fit it          |
+| Double-click elsewhere                         | Zoom in one step        |
 
 The Bench's product map also supports rotation and zoom. On a touch screen,
 drag anywhere on the zoomed product map with one finger to pan it.
