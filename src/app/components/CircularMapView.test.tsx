@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
 
 import { SeqDocument, createFeature, rangeSegment } from '@/core';
 import { CircularLayout, overlayRingRadius } from '@/view/circular';
 
 import { goToChange } from '../state/editDiff';
 import { editorStore } from '../state/editorStore';
+import { recallView } from '../state/viewMemory';
 import { CircularMapView } from './CircularMapView';
 import { currentFollowTooltip } from './tooltip';
 
@@ -478,10 +480,120 @@ describe('CircularMapView zoom toolbar', () => {
     expect(screen.getByText(/×$/)).toBeTruthy();
   });
 
-  it('zooms with the mouse wheel', () => {
+  const slider = (name: string): HTMLInputElement =>
+    screen.getByRole<HTMLInputElement>('slider', { name });
+
+  it.each([
+    ['pixels', 0, 120],
+    ['lines', 1, 3],
+    ['pages', 2, 1],
+  ] as const)('rotates at fit with a wheel measured in %s', (_, deltaMode, deltaY) => {
     const canvas = setup();
-    fireEvent.wheel(canvas, { deltaY: -100, clientX: 300, clientY: 300 });
-    expect(screen.getByText(/×$/)).toBeTruthy();
+    Object.defineProperty(canvas, 'clientHeight', { value: 600 });
+    const rotation = slider('Map rotation');
+    const initialRotation = rotation.value;
+    fireEvent.wheel(canvas, { deltaMode, deltaY, clientX: 300, clientY: 300 });
+    expect(rotation.value).not.toBe(initialRotation);
+    expect(button('Zoom out')).toBeDisabled();
+    fireEvent.wheel(canvas, { deltaMode, deltaY: -deltaY, clientX: 300, clientY: 300 });
+    expect(rotation.value).toBe(initialRotation);
+  });
+
+  it('rotates drawing and hit testing together when the rotation slider moves', () => {
+    const canvas = setup();
+    fireEvent.change(slider('Map rotation'), { target: { value: '180' } });
+    // Half a turn places the feature diametrically opposite its original arc.
+    const opposite = {
+      ...MOUSE_ON_FEATURE,
+      clientX: 600 - ON_FEATURE.clientX,
+      clientY: 600 - ON_FEATURE.clientY,
+    };
+    fireEvent.pointerDown(canvas, opposite);
+    fireEvent.pointerUp(canvas, opposite);
+    expect(editorStore.getState().selectedFeatureId).toBe('f1');
+    expect(button('Zoom out')).toBeDisabled();
+  });
+
+  it('keeps the zoom slider at the chosen scale while scrolling through a magnified region', () => {
+    const canvas = setup();
+    const zoom = slider('Zoom level');
+    const rotation = slider('Map rotation');
+    const initialRotation = rotation.value;
+    fireEvent.change(zoom, { target: { value: zoom.max } });
+    expect(button('Zoom in')).toBeDisabled();
+    fireEvent.wheel(canvas, { deltaY: 100, clientX: 300, clientY: 300 });
+    expect(rotation.value).not.toBe(initialRotation);
+    expect(zoom.value).toBe(zoom.max);
+  });
+
+  it('selects the visible part of a long feature without jumping to its off-screen start', () => {
+    const canvas = setup();
+    fireEvent.change(slider('Map rotation'), { target: { value: '288' } });
+    const zoom = slider('Zoom level');
+    fireEvent.change(zoom, { target: { value: zoom.max } });
+    const documentId = editorStore.getState().documentId;
+    const before = recallView(documentId).map;
+    if (before === undefined) throw new Error('map view was not remembered');
+    const layout = new CircularLayout(doc.length, doc.topology, {
+      width: 600,
+      height: 600,
+      laneCount: 1,
+      ringWidth: 14,
+      outerMargin: 110,
+      viewport: before.viewport,
+    });
+    const start = layout.pointAt(100, layout.radius);
+    expect(layout.isOnCanvas(start.x, start.y)).toBe(false);
+    const point = layout.pointAt(800, layout.laneRadius(0));
+    const pointer = { ...MOUSE_ON_FEATURE, clientX: point.x, clientY: point.y };
+    fireEvent.pointerDown(canvas, pointer);
+    fireEvent.pointerUp(canvas, pointer);
+    expect(editorStore.getState().selectedFeatureId).toBe('f1');
+    expect(editorStore.getState().reveal?.position).toBe(100);
+    expect(recallView(documentId).map).toEqual(before);
+  });
+
+  it('restores a magnified arc on return unless another view asked to reveal a position', () => {
+    const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1024);
+    const height = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(709);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    try {
+      act(() => {
+        editorStore.openDocument(doc);
+      });
+      const view = render(<CircularMapView doc={doc} />);
+      fireEvent.change(slider('Map rotation'), { target: { value: '90' } });
+      const zoom = slider('Zoom level');
+      fireEvent.change(zoom, { target: { value: zoom.max } });
+      const documentId = editorStore.getState().documentId;
+      const before = recallView(documentId).map;
+      if (before === undefined) throw new Error('map view was not remembered');
+      view.unmount();
+      const restored = render(<CircularMapView doc={doc} />);
+      expect(slider('Map rotation')).toHaveValue('90');
+      expect(recallView(documentId).map).toEqual(before);
+      restored.unmount();
+      // At 90 degrees the origin is off to the right of the visible top arc.
+      act(() => {
+        editorStore.revealPosition(0);
+      });
+      render(<CircularMapView doc={doc} />);
+      const after = recallView(documentId).map;
+      expect(after?.viewport.zoom).toBe(before.viewport.zoom);
+      expect(after?.viewport.panX).toBe(0);
+      expect(after?.viewport.panY).toBeCloseTo(before.viewport.panY);
+      expect(slider('Map rotation')).toHaveValue('0');
+    } finally {
+      height.mockRestore();
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('zooms in a step on a double-click that is on nothing', () => {

@@ -26,10 +26,12 @@ import {
   type RingTarget,
   CircularLayout,
   FIT_VIEWPORT,
+  clampViewport,
   clockwiseSelection,
   featureAtLane,
   sameChange,
   fitRange,
+  focusArc,
   gcRingBounds,
   ghostFeatures,
   lanesWithGhosts,
@@ -38,8 +40,10 @@ import {
   panBy,
   hiddenLabelsTip,
   renderCircularMap,
+  rotateMap,
   ringTargetAt,
   zoomAround,
+  zoomToArc,
 } from '@/view/circular';
 import { groupFeatures, groupTip } from '@/view/featureGroups';
 import { planTranscripts, showTranscripts } from '@/view/transcriptPick';
@@ -50,6 +54,7 @@ import { drawableFeatures } from '@/view/visibleFeatures';
 import { selectionBetween } from '../editing';
 import { readCircularTheme } from './circularTheme';
 import { MAP_ZOOM_STEP, MapZoomControls } from './MapZoomControls';
+import { useMapWheelRotation } from './useMapWheelRotation';
 import { selectChange, useEditDiff } from '../state/editDiff';
 import { editorStore } from '../state/editorStore';
 import { withHighlighted } from '../state/enzymeHighlight';
@@ -66,6 +71,7 @@ const RING_WIDTH = 14;
 const OUTER_MARGIN = labelMargin(SANS_FONT);
 /** How far the pointer may travel and still count as a click rather than a drag. */
 const CLICK_SLOP = 3;
+const INITIAL_SIZE = { width: 600, height: 600 };
 
 type Gesture =
   | { readonly kind: 'idle' }
@@ -175,7 +181,9 @@ export function CircularMapView({ doc }: Props) {
   const cuts = useMemo(() => cutSites.map((site) => site.cut), [cutSites]);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [size, setSize] = useState({ width: 600, height: 600 });
+  const [measuredSize, setMeasuredSize] = useState<typeof INITIAL_SIZE | null>(null);
+  const size = measuredSize ?? INITIAL_SIZE;
+  const measured = measuredSize !== null || typeof ResizeObserver === 'undefined';
   const [hover, setHover] = useState<Hover>(NO_HOVER);
   // A hovered change is an index into the diff it was found in; when the
   // diff changes under a still pointer it would name another change, so it
@@ -187,9 +195,7 @@ export function CircularMapView({ doc }: Props) {
   }
   const [panning, setPanning] = useState(false);
   // A tab comes back zoomed where it was left (#33); a new one shows the whole circle.
-  const [viewport, setViewport] = useState<MapViewport>(
-    () => recallView(documentId).mapViewport ?? FIT_VIEWPORT,
-  );
+  const [mapView, setMapView] = useState(() => recallView(documentId).map);
   const gesture = useRef<Gesture>({ kind: 'idle' });
   /** The labels the last frame drew, for the pointer to find (#25). */
   const drawnLabels = useRef<readonly DrawnLabel[]>([]);
@@ -199,7 +205,7 @@ export function CircularMapView({ doc }: Props) {
   const [viewportDocId, setViewportDocId] = useState(documentId);
   if (documentId !== viewportDocId) {
     setViewportDocId(documentId);
-    setViewport(recallView(documentId).mapViewport ?? FIT_VIEWPORT);
+    setMapView(recallView(documentId).map);
   }
 
   // One transcript per picked gene (item 119), then copies and a gene's
@@ -237,6 +243,7 @@ export function CircularMapView({ doc }: Props) {
     [liveFeatures, liveLanes, edits, hiddenFeatureTypes, doc.length],
   );
   const layout = useMemo(() => {
+    const viewport = mapView?.viewport ?? FIT_VIEWPORT;
     const options = {
       width: size.width,
       height: size.height,
@@ -245,15 +252,20 @@ export function CircularMapView({ doc }: Props) {
       outerMargin: OUTER_MARGIN,
     };
     const first = new CircularLayout(doc.length, doc.topology, { ...options, viewport });
-    // Re-clamp when the canvas shrank or the lane count changed under a zoomed view.
-    const clamped = panBy(viewport, first.bounds, 0, 0);
-    return clamped === viewport ||
-      (clamped.zoom === viewport.zoom &&
-        clamped.panX === viewport.panX &&
-        clamped.panY === viewport.panY)
+    // Pan is measured in pixels. Restore it against the actual ring radius,
+    // including any change in maximum magnification when the pane resizes.
+    const radius = first.baseRadius * Math.min(first.maxZoom, viewport.zoom);
+    const ratio = mapView === undefined ? 1 : radius / mapView.radius;
+    const clamped = clampViewport(
+      { ...viewport, panX: viewport.panX * ratio, panY: viewport.panY * ratio },
+      first.bounds,
+    );
+    return clamped.zoom === viewport.zoom &&
+      clamped.panX === viewport.panX &&
+      clamped.panY === viewport.panY
       ? first
       : new CircularLayout(doc.length, doc.topology, { ...options, viewport: clamped });
-  }, [doc.length, doc.topology, size, lanes.laneCount, viewport]);
+  }, [doc.length, doc.topology, size, lanes.laneCount, mapView]);
 
   // Handlers registered outside React (wheel) and fast gesture updates read
   // the latest layout through refs rather than re-binding on every render.
@@ -267,8 +279,9 @@ export function CircularMapView({ doc }: Props) {
   const commit = useCallback(
     (next: MapViewport): void => {
       viewportRef.current = next;
-      setViewport(next);
-      rememberView(documentId, { mapViewport: next });
+      const map = { viewport: next, radius: layoutRef.current.baseRadius * next.zoom };
+      setMapView(map);
+      rememberView(documentId, { map });
     },
     [documentId],
   );
@@ -281,18 +294,15 @@ export function CircularMapView({ doc }: Props) {
   const zoomTo = (start: number, end: number): void => {
     commit(fitRange(layout.bounds, start, end, doc.length, labelPad));
   };
-  const zoomBy = (factor: number, x = size.width / 2, y = size.height / 2): void => {
-    commit(zoomAround(viewportRef.current, layout.bounds, x, y, factor));
-  };
 
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (el === null || typeof ResizeObserver === 'undefined') return;
     const update = (): void => {
-      setSize((prev) => {
+      setMeasuredSize((prev) => {
         const width = Math.max(200, el.clientWidth);
         const height = Math.max(200, el.clientHeight);
-        return prev.width === width && prev.height === height ? prev : { width, height };
+        return prev?.width === width && prev.height === height ? prev : { width, height };
       });
     };
     update();
@@ -303,64 +313,25 @@ export function CircularMapView({ doc }: Props) {
     };
   }, []);
 
-  // Mouse wheel and trackpad pinch (which arrives as ctrl+wheel) zoom about
-  // the cursor. React's onWheel is passive, so the listener is attached
-  // by hand to be allowed to stop the page from scrolling.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null) return;
-    const onWheel = (e: WheelEvent): void => {
-      e.preventDefault();
-      const current = layoutRef.current;
-      const rect = canvas.getBoundingClientRect();
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
-      const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002));
-      commit(
-        zoomAround(
-          viewportRef.current,
-          current.bounds,
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          factor,
-        ),
-      );
-    };
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener('wheel', onWheel);
-    };
-  }, [commit]);
+  useMapWheelRotation(canvasRef, layout.radius, (angle) => {
+    const current = viewportRef.current;
+    commit(rotateMap(current, (current.rotation ?? 0) + angle));
+    setHover(NO_HOVER);
+    hideFollowTooltip();
+  });
 
-  // The pan is in pixels from the canvas centre, so when a resize or a
-  // change in lane count alters the base radius, scaling it by the same
-  // ratio keeps the map point at the canvas centre where it was.
-  const baseRadiusRef = useRef(layout.baseRadius);
+  // Keep a click on the map under the pointer. An off-screen position picked
+  // in another view rotates into the upper arc at the current magnification.
   useEffect(() => {
-    const prev = baseRadiusRef.current;
-    baseRadiusRef.current = layout.baseRadius;
-    if (prev === layout.baseRadius || layout.zoom <= 1) return;
-    const ratio = layout.baseRadius / prev;
-    const { zoom, panX, panY } = layout.viewport;
-    commit(panBy({ zoom, panX: panX * ratio, panY: panY * ratio }, layout.bounds, 0, 0));
-  }, [layout, commit]);
-
-  // When another view asks to reveal a position (feature list click, find),
-  // a zoomed-in map pans so that position is on screen.
-  useEffect(() => {
-    if (reveal === null) return;
+    if (!measured || reveal === null || recallView(documentId).mapRevealNonce === reveal.nonce)
+      return;
+    rememberView(documentId, { mapRevealNonce: reveal.nonce });
     const current = layoutRef.current;
-    if (current.zoom <= 1) return;
+    if (reveal.target === 'sequence' || current.zoom <= 1) return;
     const pt = current.pointAt(reveal.position, current.radius);
     if (current.isOnCanvas(pt.x, pt.y, -20)) return;
-    commit(
-      panBy(
-        viewportRef.current,
-        current.bounds,
-        current.width / 2 - pt.x,
-        current.height / 2 - pt.y,
-      ),
-    );
-  }, [reveal, commit]);
+    commit(focusArc(current.bounds, reveal.position, current.seqLength, current.zoom));
+  }, [reveal, commit, documentId, measured]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -467,7 +438,7 @@ export function CircularMapView({ doc }: Props) {
   const selectShown = (id: string): void => {
     const group = grouped.groups.get(id);
     if (group === undefined) {
-      editorStore.selectFeature(id);
+      editorStore.selectFeature(id, { target: 'sequence' });
       return;
     }
     if (group.kind === 'transcripts') {
@@ -475,7 +446,7 @@ export function CircularMapView({ doc }: Props) {
       if (group.expanded || selected) editorStore.toggleFeatureGroup(group.id);
     }
     const member = group.members[0];
-    if (member !== undefined) editorStore.selectFeature(member.id);
+    if (member !== undefined) editorStore.selectFeature(member.id, { target: 'sequence' });
   };
 
   /** What a group's arc stands for, as the pointer's tip (item 115); undefined over anything else. */
@@ -500,7 +471,7 @@ export function CircularMapView({ doc }: Props) {
   /** The caret at a cut, as a click on its label puts it (#25). */
   const caretAtCut = (position: number): void => {
     editorStore.setSelection({ start: position, end: position });
-    editorStore.revealPosition(position);
+    editorStore.revealPosition(position, { target: 'sequence' });
   };
 
   /** The label under a point, if any: a label is a click target like the arc it names. */
@@ -602,7 +573,7 @@ export function CircularMapView({ doc }: Props) {
       cut,
     };
     editorStore.setSelection({ start: hit.position, end: hit.position });
-    editorStore.revealPosition(hit.position);
+    editorStore.revealPosition(hit.position, { target: 'sequence' });
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -724,7 +695,12 @@ export function CircularMapView({ doc }: Props) {
         return;
       }
     }
-    zoomBy(MAP_ZOOM_STEP, pt.x, pt.y);
+    const zoom = layout.zoom * MAP_ZOOM_STEP;
+    commit(
+      hit.kind === 'backbone'
+        ? focusArc(layout.bounds, hit.position, doc.length, zoom)
+        : zoomToArc(viewportRef.current, layout.bounds, zoom),
+    );
   };
 
   const cursor = panning
@@ -740,36 +716,22 @@ export function CircularMapView({ doc }: Props) {
   const hasRange = selection !== null && !isEmptyRange(selection);
 
   return (
-    <div ref={containerRef} className="map-view">
-      <canvas
-        ref={canvasRef}
-        className="map-view__canvas"
-        role="img"
-        aria-label={`Map of ${doc.name}`}
-        style={{ width: size.width, height: size.height, cursor }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onDoubleClick={onDoubleClick}
-        onContextMenu={(e) => {
-          if (gesture.current.kind === 'pan') e.preventDefault();
-        }}
-        onPointerLeave={(e) => {
-          // A finger leaves the moment it lifts, and the label it brought
-          // back would go with it.
-          hideFollowTooltip();
-          if (e.pointerType !== 'touch') setHover(NO_HOVER);
-        }}
-      />
+    <div className="map-view">
       <MapZoomControls
         zoom={layout.zoom}
         maxZoom={layout.maxZoom}
         onZoomBy={(factor) => {
-          zoomBy(factor);
+          const current = viewportRef.current;
+          commit(zoomToArc(current, layout.bounds, current.zoom * factor));
+        }}
+        rotation={{
+          radians: layout.viewport.rotation ?? 0,
+          onChange: (angle) => {
+            commit(rotateMap(viewportRef.current, angle));
+          },
         }}
         onFit={() => {
-          commit(FIT_VIEWPORT);
+          commit(rotateMap(FIT_VIEWPORT, viewportRef.current.rotation ?? 0));
         }}
         zoomToSelection={{
           disabled: !hasRange,
@@ -778,6 +740,29 @@ export function CircularMapView({ doc }: Props) {
           },
         }}
       />
+      <div ref={containerRef} className="map-view__drawing">
+        <canvas
+          ref={canvasRef}
+          className="map-view__canvas"
+          role="img"
+          aria-label={`Map of ${doc.name}`}
+          style={{ width: size.width, height: size.height, cursor }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onDoubleClick={onDoubleClick}
+          onContextMenu={(e) => {
+            if (gesture.current.kind === 'pan') e.preventDefault();
+          }}
+          onPointerLeave={(e) => {
+            // A finger leaves the moment it lifts, and the label it brought
+            // back would go with it.
+            hideFollowTooltip();
+            if (e.pointerType !== 'touch') setHover(NO_HOVER);
+          }}
+        />
+      </div>
     </div>
   );
 }

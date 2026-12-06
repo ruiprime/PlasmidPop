@@ -405,18 +405,23 @@ backbone in through the lanes, so they are not lost under a feature.
   another feature covers exactly the same bases, as a gene and its CDS often
   do. A grouped arc selects the first of its features, and hovering it
   lists them; a second click on a selected transcripts row opens it, and a
-  click on an open row closes it. **Double-click** the arc to zoom in on it.
+  click on an open row closes it. Selecting a feature on the map keeps the
+  current view, even when the feature starts off screen. **Double-click** the
+  arc to fit the feature with its midpoint at the top of the ring.
 - A **label** is a target too: clicking a feature's name selects the
   feature, double-clicking it zooms in on it, and clicking a cut site's
   name, or its tick mark on the backbone, puts the cursor at the cut. Hovering one highlights it and its
   leader.
 - **Click** empty space — inside the circle, or outside it — to clear the
   selection.
-- **Wheel** or **pinch** to zoom about the pointer; **double-click** empty
-  space to zoom in one step. When zoomed in, **drag** empty space (or drag
-  with the middle button) to pan.
-- The buttons in the corner zoom **+** and **−**, zoom to the **Sel**ection
-  and **Fit** the whole map.
+- **Scroll** over the map to rotate it at the current zoom. The **←** and **→**
+  buttons and the rotation slider in the top toolbar also turn the map.
+- Use **−**, **+** or the zoom slider to move from the whole circle to a
+  close-up of the arc. Scroll in the close-up to follow the sequence around
+  the ring. **Sel** fits the selected bases and **Fit** shows the whole map.
+- **Double-click** empty space to zoom in one step, or **pinch** on a touch
+  screen to zoom about your fingers. When zoomed in, **drag** empty space
+  (or drag with the middle button) to pan.
 - A selection too short to see as an arc — a few bases of a plasmid, say — is
   drawn a little wider than it is and marked with a line running from the
   backbone in towards the centre, so it can still be found. Zoom in to see
@@ -426,8 +431,8 @@ backbone in through the lanes, so they are not lost under a feature.
   bases were removed, and an outline on any feature you added or edited. See
   [Seeing what you changed](04-editing.md#seeing-what-you-changed).
 
-Lane widths and fonts do not change with zoom; the tick marks get denser as
-you zoom in.
+As you zoom in, the ruler shows finer intervals. Feature lanes gain room
+for their names while the label text stays at a readable size.
 
 ### When there are more labels than room
 

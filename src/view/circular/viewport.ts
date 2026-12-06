@@ -1,14 +1,15 @@
 /**
  * Zoom and pan state of the circular map. `zoom` scales the backbone radius
  * relative to the size that fits the canvas (zoom 1); `panX`/`panY` move the
- * circle's centre away from the canvas centre, in CSS pixels. Lane widths,
- * fonts and label spacing do not scale, so zooming in spreads the sequence
- * out rather than magnifying the picture.
+ * circle's centre away from the canvas centre, in CSS pixels. Text stays
+ * at reading size as the sequence spreads out along the enlarged backbone.
  */
 export interface MapViewport {
   readonly zoom: number;
   readonly panX: number;
   readonly panY: number;
+  /** Clockwise radians from the original orientation. Older saved views omit it. */
+  readonly rotation?: number;
 }
 
 export const FIT_VIEWPORT: MapViewport = { zoom: 1, panX: 0, panY: 0 };
@@ -22,12 +23,13 @@ export interface ViewportBounds {
   readonly maxZoom: number;
   /** Opening of a linear molecule's ring in radians (`LINEAR_GAP`); absent or 0 for a circle. */
   readonly gap?: number;
+  readonly rotation?: number;
 }
 
 const TWO_PI = Math.PI * 2;
 /** Zooming stops once the backbone stretches to this many pixels per base. */
 const MAX_PX_PER_BASE = 3;
-/** Never let one wheel notch or pinch step go beyond this, whatever the length. */
+/** Absolute zoom limit for long records. */
 const ABSOLUTE_MAX_ZOOM = 400;
 
 export function maxZoomFor(seqLength: number, baseRadius: number): number {
@@ -36,8 +38,12 @@ export function maxZoomFor(seqLength: number, baseRadius: number): number {
   return Math.min(ABSOLUTE_MAX_ZOOM, Math.max(1, (seqLength * MAX_PX_PER_BASE) / circumference));
 }
 
-function isFit(v: MapViewport): boolean {
-  return v.zoom === 1 && v.panX === 0 && v.panY === 0;
+/** Set the map orientation without moving or rescaling its backbone. */
+export function rotateMap(v: MapViewport, radians: number): MapViewport {
+  const wrapped = radians % TWO_PI;
+  const rotation = wrapped < 0 ? wrapped + TWO_PI : wrapped;
+  if (rotation === (v.rotation ?? 0)) return v;
+  return { ...v, rotation };
 }
 
 /**
@@ -46,18 +52,51 @@ function isFit(v: MapViewport): boolean {
  */
 export function clampViewport(v: MapViewport, b: ViewportBounds): MapViewport {
   const zoom = Math.min(b.maxZoom, Math.max(1, v.zoom));
-  if (zoom <= 1) return FIT_VIEWPORT;
+  if (zoom <= 1) return rotateMap(FIT_VIEWPORT, v.rotation ?? 0);
   const radius = b.baseRadius * zoom;
   // The circle's centre may leave the canvas by up to the radius: with the
   // centre on the extended edge, the ring still crosses the canvas.
   const maxX = b.width / 2 + radius - 8;
   const maxY = b.height / 2 + radius - 8;
-  const next = {
+  return {
+    ...v,
     zoom,
     panX: Math.min(maxX, Math.max(-maxX, v.panX)),
     panY: Math.min(maxY, Math.max(-maxY, v.panY)),
   };
-  return isFit(next) ? FIT_VIEWPORT : next;
+}
+
+/** Camera looking down on a horizontal arc, with its midpoint above the centre of the pane. */
+function topArcViewport(b: ViewportBounds, zoom: number, rotation: number): MapViewport {
+  const fit = rotateMap(FIT_VIEWPORT, rotation);
+  if (zoom === 1) return fit;
+  const inset = Math.min(b.baseRadius, b.height * 0.055);
+  const arcOffset = inset + (b.baseRadius - inset) / zoom;
+  return { ...fit, zoom, panY: b.baseRadius * zoom - arcOffset };
+}
+
+/**
+ * Toolbar zoom follows the arc facing the reader. From the whole circle this
+ * is the twelve o'clock arc. After panning it is the arc nearest the middle.
+ * The arc moves towards the middle as the circle grows beyond the canvas.
+ */
+export function zoomToArc(v: MapViewport, b: ViewportBounds, target: number): MapViewport {
+  const zoom = Math.min(b.maxZoom, Math.max(1, target));
+  if (zoom === v.zoom) return v;
+  let facing = v.panX === 0 && v.panY === 0 ? -Math.PI / 2 : Math.atan2(-v.panY, -v.panX);
+  // An open ring has no backbone in its origin gap. Follow the nearer
+  // endpoint so it remains on screen even when the gap is wider than the pane.
+  if (b.gap) {
+    const origin = -Math.PI / 2 + (v.rotation ?? 0);
+    const angle = facing - origin;
+    const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
+    if (Math.abs(delta) < b.gap / 2) {
+      facing = origin + ((delta < 0 ? -1 : 1) * b.gap) / 2;
+    }
+  }
+  // A side arc reached by panning is the same locus after zooming, turned
+  // upright so that its coordinates run across the pane from left to right.
+  return topArcViewport(b, zoom, (v.rotation ?? 0) + (-Math.PI / 2 - facing));
 }
 
 /**
@@ -77,15 +116,26 @@ export function zoomAround(
   const cy = b.height / 2 + v.panY;
   const ncx = x - (x - cx) * f;
   const ncy = y - (y - cy) * f;
-  return clampViewport({ zoom, panX: ncx - b.width / 2, panY: ncy - b.height / 2 }, b);
+  return clampViewport({ ...v, zoom, panX: ncx - b.width / 2, panY: ncy - b.height / 2 }, b);
 }
 
 export function panBy(v: MapViewport, b: ViewportBounds, dx: number, dy: number): MapViewport {
-  return clampViewport({ zoom: v.zoom, panX: v.panX + dx, panY: v.panY + dy }, b);
+  return clampViewport({ ...v, panX: v.panX + dx, panY: v.panY + dy }, b);
 }
 
-function angleOf(position: number, seqLength: number, gap: number): number {
-  return -Math.PI / 2 + gap / 2 + ((TWO_PI - gap) * position) / seqLength;
+/** Orient the selected base at twelve o'clock and bring the arc into view at the given zoom. */
+export function focusArc(
+  b: ViewportBounds,
+  position: number,
+  seqLength: number,
+  targetZoom: number,
+): MapViewport {
+  if (seqLength <= 0) return rotateMap(FIT_VIEWPORT, b.rotation ?? 0);
+  const gap = b.gap ?? 0;
+  const base = gap === 0 ? position % seqLength : Math.min(seqLength, Math.max(0, position));
+  const rotation = -gap / 2 - ((TWO_PI - gap) * base) / seqLength;
+  const zoom = Math.min(b.maxZoom, Math.max(1, targetZoom));
+  return topArcViewport(b, zoom, rotation);
 }
 
 /**
@@ -101,34 +151,23 @@ export function fitRange(
   seqLength: number,
   pad: number,
 ): MapViewport {
-  if (seqLength <= 0 || end <= start || end - start >= seqLength) return FIT_VIEWPORT;
-  const span = end - start;
+  const fit = rotateMap(FIT_VIEWPORT, b.rotation ?? 0);
+  if (seqLength <= 0 || end <= start || end - start >= seqLength) return fit;
   const gap = b.gap ?? 0;
-  const a0 = angleOf(start, seqLength, gap);
-  const a1 = a0 + ((TWO_PI - gap) * span) / seqLength;
-  // Bounding box of the unit arc: its ends plus any axis crossing inside it.
-  const xs = [Math.cos(a0), Math.cos(a1)];
-  const ys = [Math.sin(a0), Math.sin(a1)];
-  for (let k = Math.ceil(a0 / (Math.PI / 2)); k * (Math.PI / 2) <= a1; k++) {
-    const a = k * (Math.PI / 2);
-    xs.push(Math.cos(a));
-    ys.push(Math.sin(a));
-  }
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
-  const y0 = Math.min(...ys);
-  const y1 = Math.max(...ys);
-  const freeW = Math.max(1, b.width - 2 * pad);
-  const freeH = Math.max(1, b.height - 2 * pad);
-  const radius = Math.min(
-    freeW / Math.max(x1 - x0, 1e-6),
-    freeH / Math.max(y1 - y0, 1e-6),
-    b.baseRadius * b.maxZoom,
-  );
-  const zoom = radius / b.baseRadius;
-  if (zoom <= 1) return FIT_VIEWPORT;
-  // Put the arc's bounding-box centre at the canvas centre.
-  const midX = (radius * (x0 + x1)) / 2;
-  const midY = (radius * (y0 + y1)) / 2;
-  return clampViewport({ zoom, panX: -midX, panY: -midY }, b);
+  const span = end - start;
+  // With the midpoint at twelve o'clock, the two ends have equal height.
+  // Past a semicircle the widest points are the sides of the ring itself.
+  const halfSweep = ((TWO_PI - gap) * span) / (2 * seqLength);
+  const unitWidth = 2 * Math.sin(Math.min(halfSweep, Math.PI / 2));
+  const unitHeight = 2 * Math.sin(halfSweep / 2) ** 2;
+  // Keep room to show the selection in narrow or short split panes.
+  const padX = Math.min(pad, b.width / 4);
+  const padY = Math.min(pad, b.height / 4);
+  const radius = Math.min((b.width - 2 * padX) / unitWidth, (b.height - 2 * padY) / unitHeight);
+  const v = focusArc(b, start + span / 2, seqLength, radius / b.baseRadius);
+  if (v.zoom === 1) return v;
+  const r = b.baseRadius * v.zoom;
+  const apex = b.height / 2 + v.panY - r;
+  const y = Math.max(padY, Math.min(apex, b.height - padY - r * unitHeight));
+  return { ...v, panY: r + y - b.height / 2 };
 }

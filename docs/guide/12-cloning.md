@@ -313,9 +313,10 @@ columns:
 - **what it makes** on the right, once the parts go together: the product's
   map, drawn as the editor draws one, with the check digest's cuts marked
   on it. Hover a feature or a cut site to bring back a label the ring had no
-  room for; zoom with the mouse wheel, a pinch or the **+**/**−** buttons
-  under the map, drag a zoomed map to pan it, double-click a feature to fit
-  it, and **Fit** to see the whole circle again. There is nothing to select
+  room for. Scroll over the map to rotate it. The toolbar above it provides
+  sliders for zoom and rotation, **+**/**−** zoom steps and **Fit** for
+  the whole circle. Drag a zoomed map to pan it or double-click a feature
+  to fit it. There is nothing to select
   until you **Assemble** and the product opens as a document.
 
   Under the map is **Check by digest**: the product cut with one enzyme,

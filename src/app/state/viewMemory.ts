@@ -2,7 +2,7 @@ import { type MapViewport } from '@/view/circular';
 
 /**
  * Where each tab's views were left (#33): the sequence view's scroll and the
- * map's zoom and pan. The editor is keyed by document, so a switch of tabs
+ * map's zoom, rotation and pan. The editor is keyed by document, so a switch of tabs
  * starts the views afresh; this is what they come back to instead.
  *
  * Outside the store on purpose. It changes on every scroll event, and
@@ -18,7 +18,10 @@ export interface ViewMemory {
    */
   readonly topBase?: number;
   readonly scrollLeft?: number;
-  readonly mapViewport?: MapViewport;
+  /** The radius at which the pan offsets were measured, in CSS pixels. */
+  readonly map?: { readonly viewport: MapViewport; readonly radius: number };
+  /** A reveal already handled by the map should not move it again on return. */
+  readonly mapRevealNonce?: number;
 }
 
 const memory = new Map<string, ViewMemory>();

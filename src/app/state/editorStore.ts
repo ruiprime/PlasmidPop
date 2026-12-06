@@ -473,6 +473,11 @@ export interface SaveReview {
   readonly snapGene?: SnapGeneReview;
 }
 
+interface RevealOptions {
+  /** A click on the map already has its target in view. Only the sequence needs to scroll. */
+  readonly target?: 'sequence';
+}
+
 export interface DocumentState {
   /** Stable id of the document in local storage; also the tab's identity. */
   readonly documentId: string;
@@ -554,7 +559,7 @@ export interface DocumentState {
    */
   readonly transcriptPicks: TranscriptPicks;
   /** Bumped when the view should scroll to `revealPosition`. */
-  readonly reveal: { readonly position: number; readonly nonce: number } | null;
+  readonly reveal: ({ readonly position: number; readonly nonce: number } & RevealOptions) | null;
   /** Set when the feature panel should open an inline rename for a feature. */
   readonly renameRequest: { readonly id: string; readonly nonce: number } | null;
   /** Feature currently open in the full editor. */
@@ -2275,7 +2280,7 @@ export class EditorStore {
   }
 
   /** Selects a feature's full extent (its first range segment through its last) and scrolls to it. */
-  selectFeature(featureId: string): void {
+  selectFeature(featureId: string, options: RevealOptions = {}): void {
     const feature = this.document?.getFeature(featureId);
     if (feature === undefined) return;
     const selection = featureExtent(feature);
@@ -2283,7 +2288,7 @@ export class EditorStore {
     this.setActive({
       selection,
       selectedFeatureId: featureId,
-      reveal: { position: selection.start, nonce: (this.state.reveal?.nonce ?? 0) + 1 },
+      reveal: { position: selection.start, nonce: (this.state.reveal?.nonce ?? 0) + 1, ...options },
     });
   }
 
@@ -2309,8 +2314,10 @@ export class EditorStore {
     if (this.state.renameRequest !== null) this.setActive({ renameRequest: null });
   }
 
-  revealPosition(position: number): void {
-    this.setActive({ reveal: { position, nonce: (this.state.reveal?.nonce ?? 0) + 1 } });
+  revealPosition(position: number, options: RevealOptions = {}): void {
+    this.setActive({
+      reveal: { position, nonce: (this.state.reveal?.nonce ?? 0) + 1, ...options },
+    });
   }
 
   setSidebarTab(tab: SidebarTab): void {

@@ -18,6 +18,7 @@ import { drawableFeatures } from '../visibleFeatures';
 import { SvgContext } from '../svg/svgContext';
 import { CircularLayout, LINEAR_GAP } from './circularLayout';
 import { MIN_FEATURE_PX, featureAtLane, renderCircularMap, selectionSweep } from './renderCircular';
+import { FIT_VIEWPORT, rotateMap, zoomToArc } from './viewport';
 import { exportMapSvg } from '../svg';
 
 const opts = { width: 600, height: 600, laneCount: 2, ringWidth: 14, outerMargin: 60 };
@@ -762,6 +763,66 @@ describe('renderCircularMap centre title', () => {
     const bp = /<text x="([\d.]+)" y="([\d.]+)"[^>]*>4,360 bp circular<\/text>/.exec(svg);
     expect(bp).not.toBeNull();
     expect(Number(bp?.[2])).toBeCloseTo(layout.cy, 0);
+  });
+});
+
+it.each([
+  { zoom: 12, end: 5000 },
+  { zoom: 1.7, end: 2800 },
+])('shows the title above the focused arc and labels inside it at zoom $zoom', ({ zoom, end }) => {
+  const feature = createFeature({
+    id: 'f',
+    name: 'Band',
+    type: 'misc_feature',
+    segments: [rangeSegment(2200, end)],
+  });
+  const doc = SeqDocument.create({
+    name: 'Example map',
+    topology: 'circular',
+    sequence: 'A'.repeat(10_000),
+    features: [feature],
+  });
+  const fit = new CircularLayout(doc.length, doc.topology, opts);
+  const viewport = zoomToArc(rotateMap(FIT_VIEWPORT, -Math.PI / 2), fit.bounds, zoom);
+  const layout = new CircularLayout(doc.length, doc.topology, { ...opts, viewport });
+  const ctx = new SvgContext(opts.width, opts.height);
+  const text = vi.spyOn(ctx, 'fillText');
+  const { labels } = renderCircularMap(ctx, {
+    doc,
+    layout,
+    lanes: assignLanes([feature], doc.length),
+    selection: null,
+    cutSites: [],
+    overlay: NO_OVERLAY,
+    overlayLanes: NO_LANES,
+    edits: null,
+    hoveredFeatureId: null,
+    hoveredCut: null,
+    width: opts.width,
+    height: opts.height,
+    devicePixelRatio: 1,
+    theme: PRINT_THEME,
+    sansFont: '12px sans-serif',
+    titleFont: '600 15px sans-serif',
+  });
+  const textY = (s: string): number => text.mock.calls.find(([name]) => name === s)?.[2] ?? NaN;
+  const apex = layout.cy - layout.radius;
+  expect(textY(doc.name)).toBeGreaterThan(0);
+  expect(textY(doc.name)).toBeLessThan(textY('10,000 bp'));
+  expect(textY('10,000 bp')).toBeLessThan(apex);
+  expect(textY('2,500')).toBeGreaterThan(apex);
+  expect(textY('Band')).toBeGreaterThan(textY('2,500'));
+  const label = labels.find(
+    (l) => l.target.kind === 'feature' && l.target.featureId === feature.id,
+  );
+  expect(label).toBeDefined();
+  if (label === undefined) return;
+  const { left, right, top, bottom } = label.box;
+  expect(left).toBeGreaterThan(0);
+  expect(right).toBeLessThan(opts.width);
+  expect(layout.hitTest((left + right) / 2, (top + bottom) / 2)).toMatchObject({
+    kind: 'lane',
+    lane: 0,
   });
 });
 

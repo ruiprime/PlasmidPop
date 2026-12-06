@@ -19,10 +19,18 @@ const renderControls = (
 ) => {
   const onZoomBy = vi.fn();
   const onFit = vi.fn();
+  const onRotate = vi.fn();
   render(
-    <MapZoomControls zoom={zoom} maxZoom={maxZoom} onZoomBy={onZoomBy} onFit={onFit} {...extra} />,
+    <MapZoomControls
+      zoom={zoom}
+      maxZoom={maxZoom}
+      onZoomBy={onZoomBy}
+      onFit={onFit}
+      rotation={{ radians: 0, onChange: onRotate }}
+      {...extra}
+    />,
   );
-  return { onZoomBy, onFit };
+  return { onZoomBy, onFit, onRotate };
 };
 
 describe('MapZoomControls', () => {
@@ -67,6 +75,46 @@ describe('MapZoomControls', () => {
     expect(onFit).toHaveBeenCalledTimes(1);
   });
 
+  it('spaces the zoom slider logarithmically and reaches the full zoom range', () => {
+    const { onZoomBy } = renderControls(2, {}, 16);
+    const slider = screen.getByRole('slider', { name: 'Zoom level' });
+    expect(slider).toHaveValue('25');
+    expect(slider).toHaveAttribute('aria-valuetext', '2.0×');
+    fireEvent.change(slider, { target: { value: '50' } });
+    expect(onZoomBy).toHaveBeenLastCalledWith(2);
+    fireEvent.change(slider, { target: { value: '100' } });
+    expect(onZoomBy).toHaveBeenLastCalledWith(8);
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(onZoomBy).toHaveBeenLastCalledWith(0.5);
+  });
+
+  it('keeps the zoom slider at fit when the full map is the only scale', () => {
+    renderControls(1, {}, 1);
+    const slider = screen.getByRole('slider', { name: 'Zoom level' });
+    expect(slider).toBeDisabled();
+    expect(slider).toHaveValue('0');
+  });
+
+  it('turns the map from either arrow and advances a shorter arc when zoomed in', () => {
+    const { onRotate } = renderControls(2);
+    fireEvent.click(button('Rotate left'));
+    expect(onRotate).toHaveBeenLastCalledWith(-Math.PI / 24);
+    fireEvent.click(button('Rotate right'));
+    expect(onRotate).toHaveBeenLastCalledWith(Math.PI / 24);
+  });
+
+  it('shows a complete turn in degrees and sets an absolute rotation from either end', () => {
+    const onChange = vi.fn();
+    renderControls(1, { rotation: { radians: -Math.PI / 2, onChange } });
+    const slider = screen.getByRole('slider', { name: 'Map rotation' });
+    expect(slider).toHaveValue('270');
+    expect(slider).toHaveAttribute('aria-valuetext', '270°');
+    fireEvent.change(slider, { target: { value: '359' } });
+    expect(onChange).toHaveBeenLastCalledWith((359 * Math.PI) / 180);
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+  });
+
   it('has no selection button unless given one', () => {
     renderControls(1);
     expect(screen.queryByRole('button', { name: 'Zoom to selection' })).toBeNull();
@@ -79,7 +127,14 @@ describe('MapZoomControls', () => {
     cleanup();
     renderControls(1, { zoomToSelection: { disabled: false, onClick } });
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Zoom in', 'Zoom out', 'Zoom to selection', 'Show the whole map']);
+    expect(names).toEqual([
+      'Zoom out',
+      'Zoom in',
+      'Rotate left',
+      'Rotate right',
+      'Zoom to selection',
+      'Show the whole map',
+    ]);
     fireEvent.click(button('Zoom to selection'));
     expect(onClick).toHaveBeenCalledTimes(1);
   });

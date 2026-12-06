@@ -67,24 +67,46 @@ export class CircularLayout {
     // Lanes that would push the circle past the canvas are drawn narrower
     // instead (#308), down to `MIN_RING_WIDTH`; only past that does the
     // circle grow, and a map of a deeply annotated record is cropped.
-    this.ringWidth =
+    const fittedRing =
       options.laneCount > 0
         ? Math.max(
             MIN_RING_WIDTH,
             Math.min(options.ringWidth, (available - 40) / options.laneCount),
           )
         : options.ringWidth;
-    const needed = 40 + options.laneCount * this.ringWidth;
+    const needed = 40 + options.laneCount * fittedRing;
     this.baseRadius = Math.max(24, Math.max(available, needed));
     this.maxZoom = maxZoomFor(seqLength, this.baseRadius);
     this.viewport = options.viewport ?? FIT_VIEWPORT;
     this.radius = this.baseRadius * this.viewport.zoom;
+    // At detail scale the feature bands have room for their own names.
+    const detail = Math.min(1, this.zoom - 1);
+    this.ringWidth = Math.min(
+      fittedRing + (Math.max(fittedRing, options.ringWidth + 6) - fittedRing) * detail,
+      options.laneCount === 0 ? Infinity : (this.radius - 40) / options.laneCount,
+    );
     this.cx = options.width / 2 + this.viewport.panX;
     this.cy = options.height / 2 + this.viewport.panY;
   }
 
   get zoom(): number {
     return this.viewport.zoom;
+  }
+
+  /** Topmost visible part of the backbone. The apex can be outside the pane after panning. */
+  get arcTop(): number {
+    const dx = Math.max(0, -this.cx, this.cx - this.width);
+    return this.cy - Math.sqrt(Math.max(0, this.radius * this.radius - dx * dx));
+  }
+
+  /** The upper arc is in focus and the whole ring no longer fits on screen. */
+  get showsTopArc(): boolean {
+    const cropped =
+      this.cy >= this.height ||
+      (this.viewport.panX === 0 &&
+        this.viewport.panY > 0 &&
+        (this.cy + this.radius > this.height || this.radius * 2 > this.width));
+    return cropped && this.arcTop > 0 && this.arcTop < this.height;
   }
 
   /** What the zoom and pan rules need to know about this canvas. */
@@ -95,6 +117,7 @@ export class CircularLayout {
       baseRadius: this.baseRadius,
       maxZoom: this.maxZoom,
       gap: this.gap,
+      rotation: this.viewport.rotation ?? 0,
     };
   }
 
@@ -111,19 +134,22 @@ export class CircularLayout {
    * counter-clockwise of it. Positions are 0-based half-open boundaries.
    */
   angleOf(position: number): number {
-    if (this.seqLength === 0) return -Math.PI / 2 + this.gap / 2;
-    return -Math.PI / 2 + this.gap / 2 + ((TWO_PI - this.gap) * position) / this.seqLength;
+    const start = -Math.PI / 2 + this.gap / 2 + (this.viewport.rotation ?? 0);
+    return this.seqLength === 0 ? start : start + ((TWO_PI - this.gap) * position) / this.seqLength;
   }
 
   /** Radians clockwise from the first end of the ring, in [0, 2π). */
   private sweepOf(angle: number): number {
-    const t = (angle + Math.PI / 2 - this.gap / 2) / TWO_PI;
+    const t = (angle - this.angleOf(0)) / TWO_PI;
     return (t - Math.floor(t)) * TWO_PI;
   }
 
   /** Whether an angle falls in the opening of a linear molecule's ring. */
   inGap(angle: number): boolean {
-    return this.gap > 0 && this.sweepOf(angle) > TWO_PI - this.gap;
+    if (this.gap === 0) return false;
+    const sweep = this.sweepOf(angle);
+    // atan2 at a rotated end cap can be a few ulps inside the opening.
+    return sweep > TWO_PI - this.gap + 1e-12 && sweep < TWO_PI - 1e-12;
   }
 
   /**
@@ -165,7 +191,8 @@ export class CircularLayout {
 
   /** Centre-line radius of a feature lane (0 = just inside the backbone). */
   laneRadius(lane: number): number {
-    return this.radius - 12 - this.ringWidth * lane - this.ringWidth / 2;
+    const rulerGap = 12 + Math.min(1, this.zoom - 1) * 14;
+    return this.radius - rulerGap - this.ringWidth * lane - this.ringWidth / 2;
   }
 
   hitTest(x: number, y: number): CircularHit {

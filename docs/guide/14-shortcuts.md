@@ -107,7 +107,8 @@ it has.
 
 | Input                         | Action                 |
 | ----------------------------- | ---------------------- |
-| Wheel, pinch                  | Zoom about the pointer |
+| Wheel over the map            | Rotate the map         |
+| Pinch on a touch screen       | Zoom about the fingers |
 | Double-click a feature        | Zoom to fit it         |
 | Double-click elsewhere        | Zoom in one step       |
 | Drag empty space, middle-drag | Pan when zoomed in     |

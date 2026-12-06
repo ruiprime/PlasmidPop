@@ -399,16 +399,6 @@ button {
   margin: 8px 0;
 }
 
-/* The zoom buttons in a row under the map (#80): over a corner, as on the
-   editor's map, they hid the ruler of a zoomed-in product in this column. */
-.diff-map--explore .map-view__controls {
-  position: static;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  margin-top: 4px;
-}
-
 /* The column is its frame; the review's card border would be one inside it. */
 .bench__map .diff-map__canvas {
   border: 0;
@@ -736,10 +726,19 @@ button {
 
 .map-view {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   min-height: 0;
   min-width: 0;
   background: var(--surface);
+}
+
+.map-view__drawing {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .map-view__canvas {
@@ -750,25 +749,105 @@ button {
 }
 
 .map-view__controls {
-  position: absolute;
-  top: 8px;
-  right: 8px;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 35px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.map-view__slider-group,
+.map-view__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.map-view__slider-group {
+  flex: 1 1 0;
+  min-width: 86px;
+  max-width: 130px;
+}
+
+.map-view__actions {
+  margin-inline-start: auto;
 }
 
 .map-view__control {
-  min-width: 34px;
-  padding: 2px 6px;
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.map-view__step {
+  flex: none;
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.map-view__slider {
+  --range-track: linear-gradient(
+    to right,
+    var(--accent) var(--range-fill),
+    var(--line) var(--range-fill)
+  );
+  appearance: none;
+  flex: 1 1 74px;
+  min-width: 0;
+  width: 74px;
+  height: 24px;
+  margin: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.map-view__slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.map-view__slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--range-track);
+}
+
+.map-view__slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--range-track);
+}
+
+.map-view__slider::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.map-view__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--surface);
 }
 
 .map-view__zoom {
-  color: var(--ink-3);
+  margin-inline-end: 4px;
+  color: var(--ink-2);
   font-size: 11px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -5213,8 +5292,16 @@ button {
   }
 
   .map-view__control {
-    min-width: 40px;
-    line-height: 28px;
+    min-width: 36px;
+  }
+
+  .map-view__slider-group {
+    min-width: 106px;
+    max-width: 150px;
+  }
+
+  .map-view__slider {
+    height: 36px;
   }
 
   .sidebar__tab {

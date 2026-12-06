@@ -1,71 +1,158 @@
-/** One zoom step of the toolbar buttons and of a double-click, shared by the circular map and the diff map. */
+import type { CSSProperties } from 'react';
+
+/** One zoom step of the toolbar buttons and of a double-click, shared by both maps. */
 export const MAP_ZOOM_STEP = 1.6;
 
 interface Props {
   readonly zoom: number;
   readonly maxZoom: number;
   readonly onZoomBy: (factor: number) => void;
+  readonly rotation: { readonly radians: number; readonly onChange: (radians: number) => void };
   readonly onFit: () => void;
   /** The editor's map has a selection to zoom to; the Bench's product has none. */
   readonly zoomToSelection?: { readonly disabled: boolean; readonly onClick: () => void };
 }
 
-/** The zoom toolbar over a map: in, out, optionally to the selection, fit, and the zoom readout. */
-export function MapZoomControls({ zoom, maxZoom, onZoomBy, onFit, zoomToSelection }: Props) {
-  const zoomed = zoom > 1;
+interface StepButtonProps {
+  readonly label: string;
+  readonly symbol: string;
+  readonly onClick: () => void;
+  readonly disabled?: boolean;
+}
+
+function StepButton({ label, symbol, onClick, disabled }: StepButtonProps) {
   return (
-    <div className="map-view__controls" role="toolbar" aria-label="Map zoom">
-      <button
-        type="button"
-        className="button map-view__control"
-        data-tip="Zoom in (mouse wheel or pinch also zooms; double-click a feature to fit it)"
-        aria-label="Zoom in"
-        disabled={zoom >= maxZoom}
-        onClick={() => {
-          onZoomBy(MAP_ZOOM_STEP);
-        }}
-      >
-        +
-      </button>
-      <button
-        type="button"
-        className="button map-view__control"
-        data-tip="Zoom out"
-        aria-label="Zoom out"
-        disabled={!zoomed}
-        onClick={() => {
-          onZoomBy(1 / MAP_ZOOM_STEP);
-        }}
-      >
-        −
-      </button>
-      {zoomToSelection !== undefined && (
+    <button
+      type="button"
+      className="button button--quiet map-view__control map-view__step"
+      data-tip={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {symbol}
+    </button>
+  );
+}
+
+function rangeFill(percent: number): CSSProperties {
+  return { '--range-fill': `${percent}%` } as CSSProperties;
+}
+
+export function MapZoomControls({
+  zoom,
+  maxZoom,
+  onZoomBy,
+  rotation,
+  onFit,
+  zoomToSelection,
+}: Props) {
+  const zoomed = zoom > 1;
+  const zoomText = `${zoom < 10 ? zoom.toFixed(1) : Math.round(zoom).toString()}×`;
+  // Equal slider distances multiply the scale equally, even on very long maps.
+  const zoomPercent = maxZoom > 1 ? Math.round((100 * Math.log(zoom)) / Math.log(maxZoom)) : 0;
+  const degrees = ((((rotation.radians * 180) / Math.PI) % 360) + 360) % 360;
+  // 360° and 0° are the same orientation. Giving each degree just one stop keeps
+  // the thumb at the right edge when the user drags all the way to the end.
+  const rotationStop = Math.min(359, Math.round(degrees));
+  const rotationStep = Math.PI / 12 / zoom;
+
+  return (
+    <div className="map-view__controls" role="toolbar" aria-label="Map navigation">
+      <div className="map-view__slider-group" role="group" aria-label="Zoom">
+        <StepButton
+          label="Zoom out"
+          symbol="−"
+          disabled={!zoomed}
+          onClick={() => {
+            onZoomBy(1 / MAP_ZOOM_STEP);
+          }}
+        />
+        <input
+          type="range"
+          className="map-view__slider"
+          aria-label="Zoom level"
+          aria-valuetext={zoomText}
+          data-tip={`Zoom ${zoomText}`}
+          min={0}
+          max={100}
+          step={1}
+          value={zoomPercent}
+          disabled={maxZoom <= 1}
+          style={rangeFill(zoomPercent)}
+          onChange={(event) => {
+            onZoomBy(maxZoom ** (event.currentTarget.valueAsNumber / 100) / zoom);
+          }}
+        />
+        <StepButton
+          label="Zoom in"
+          symbol="+"
+          disabled={zoom >= maxZoom}
+          onClick={() => {
+            onZoomBy(MAP_ZOOM_STEP);
+          }}
+        />
+      </div>
+      <div className="map-view__slider-group" role="group" aria-label="Rotation">
+        <StepButton
+          label="Rotate left"
+          symbol="←"
+          onClick={() => {
+            rotation.onChange(rotation.radians - rotationStep);
+          }}
+        />
+        <input
+          type="range"
+          className="map-view__slider"
+          aria-label="Map rotation"
+          aria-valuetext={`${rotationStop}°`}
+          data-tip={`Rotation ${rotationStop}° (scroll the map to rotate)`}
+          min={0}
+          max={359}
+          step={1}
+          value={rotationStop}
+          style={rangeFill((rotationStop / 359) * 100)}
+          onChange={(event) => {
+            rotation.onChange((event.currentTarget.valueAsNumber * Math.PI) / 180);
+          }}
+        />
+        <StepButton
+          label="Rotate right"
+          symbol="→"
+          onClick={() => {
+            rotation.onChange(rotation.radians + rotationStep);
+          }}
+        />
+      </div>
+      <div className="map-view__actions">
+        {zoomed && (
+          <span className="map-view__zoom" aria-live="polite">
+            {zoomText}
+          </span>
+        )}
+        {zoomToSelection !== undefined && (
+          <button
+            type="button"
+            className="button button--quiet map-view__control"
+            data-tip="Zoom to the selected bases"
+            aria-label="Zoom to selection"
+            disabled={zoomToSelection.disabled}
+            onClick={zoomToSelection.onClick}
+          >
+            Sel
+          </button>
+        )}
         <button
           type="button"
-          className="button map-view__control"
-          data-tip="Zoom to the selected bases"
-          aria-label="Zoom to selection"
-          disabled={zoomToSelection.disabled}
-          onClick={zoomToSelection.onClick}
+          className="button button--quiet map-view__control"
+          data-tip="Show the whole map"
+          aria-label="Show the whole map"
+          disabled={!zoomed}
+          onClick={onFit}
         >
-          Sel
+          Fit
         </button>
-      )}
-      <button
-        type="button"
-        className="button map-view__control"
-        data-tip="Show the whole map"
-        aria-label="Show the whole map"
-        disabled={!zoomed}
-        onClick={onFit}
-      >
-        Fit
-      </button>
-      {zoomed && (
-        <span className="map-view__zoom" aria-live="polite">
-          {zoom < 10 ? zoom.toFixed(1) : Math.round(zoom).toString()}×
-        </span>
-      )}
+      </div>
     </div>
   );
 }

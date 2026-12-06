@@ -260,14 +260,15 @@ function rulerTicks(p: CircularRenderParams, m: MapMetrics): RulerTick[] {
     const a = layout.angleOf(pos);
     const inner = layout.pointAt(pos, layout.radius + 1);
     if (!layout.isOnCanvas(inner.x, inner.y, 80)) continue;
-    const at = layout.pointAt(pos, layout.radius + m.tickText);
+    const inside = layout.showsTopArc;
+    const at = layout.pointAt(pos, layout.radius + (inside ? -m.tickText : m.tickText));
     const cos = Math.cos(a);
     out.push({
       position: pos,
       text: pos === 0 ? '1' : pos.toLocaleString(),
       x: at.x,
-      y: at.y + (Math.sin(a) < -0.9 ? -2 : 0),
-      align: Math.abs(cos) < 0.2 ? 'center' : cos > 0 ? 'left' : 'right',
+      y: at.y + (inside ? 2 : Math.sin(a) < -0.9 ? -2 : 0),
+      align: inside || Math.abs(cos) < 0.2 ? 'center' : cos > 0 ? 'left' : 'right',
     });
   }
   return out;
@@ -288,7 +289,10 @@ function drawTickMarks(
   ctx.lineWidth = 1;
   for (const tick of ticks) {
     const inner = layout.pointAt(tick.position, layout.radius + 1);
-    const outer = layout.pointAt(tick.position, layout.radius + m.tickOuter);
+    const outer = layout.pointAt(
+      tick.position,
+      layout.radius + (layout.showsTopArc ? -m.tickOuter : m.tickOuter),
+    );
     ctx.beginPath();
     ctx.moveTo(inner.x, inner.y);
     ctx.lineTo(outer.x, outer.y);
@@ -462,15 +466,14 @@ function drawSelectionMarker(ctx: DrawingContext, p: CircularRenderParams): void
 function arrowHead(
   ctx: DrawingContext,
   layout: CircularLayout,
-  position: number,
+  baseAngle: number,
   r: number,
   clockwise: boolean,
   half: number,
 ): void {
   // Triangle whose tip is `half*1.4` px further along the arc.
   const dir = clockwise ? 1 : -1;
-  const tipAngle = layout.angleOf(position) + (dir * (half * 1.4)) / r;
-  const baseAngle = layout.angleOf(position);
+  const tipAngle = baseAngle + (dir * (half * 1.4)) / r;
   const tip = { x: layout.cx + r * Math.cos(tipAngle), y: layout.cy + r * Math.sin(tipAngle) };
   const o = {
     x: layout.cx + (r + half) * Math.cos(baseAngle),
@@ -537,17 +540,8 @@ function drawFeature(
     ctx.arc(layout.cx, layout.cy, r, a0, Math.max(a0, a1));
     ctx.stroke();
     if (arrow > 0) {
-      if (forward && last)
-        arrowHead(ctx, layout, seg.end - (arrow / r) * (doc.length / (Math.PI * 2)), r, true, half);
-      if (!forward && first)
-        arrowHead(
-          ctx,
-          layout,
-          seg.start + (arrow / r) * (doc.length / (Math.PI * 2)),
-          r,
-          false,
-          half,
-        );
+      if (forward && last) arrowHead(ctx, layout, a1, r, true, half);
+      if (!forward && first) arrowHead(ctx, layout, a0, r, false, half);
     }
   });
 
@@ -826,9 +820,8 @@ function drawOverlays(ctx: DrawingContext, p: CircularRenderParams): void {
           ctx.stroke();
         }
       } else if (arrow > 0) {
-        const at = (angle: number): number => ((angle + Math.PI / 2) / (Math.PI * 2)) * doc.length;
-        if (forward && last) arrowHead(ctx, layout, at(a1), r, true, half);
-        if (!forward && first) arrowHead(ctx, layout, at(a0), r, false, half);
+        if (forward && last) arrowHead(ctx, layout, a1, r, true, half);
+        if (!forward && first) arrowHead(ctx, layout, a0, r, false, half);
       }
     });
     // A primer's mismatches, a tick across its arc each (#32).
@@ -874,6 +867,41 @@ function featureMidAngle(
   }
   if (bestLen === 0) return null;
   return layout.angleOf(bestMid % Math.max(1, seqLength));
+}
+
+/** The widest visible piece of a feature on the upper half of the ring. */
+function topArcFeatureSpan(
+  feature: Feature,
+  layout: CircularLayout,
+  radius: number,
+): {
+  angle: number;
+  width: number;
+} | null {
+  const left = Math.max(-1, (EDGE_INSET - layout.cx) / radius);
+  const right = Math.min(1, (layout.width - EDGE_INSET - layout.cx) / radius);
+  if (left >= right) return null;
+  const min = -Math.PI / 2 + Math.asin(left);
+  const max = -Math.PI / 2 + Math.asin(right);
+  const turn = 2 * Math.PI;
+  let widest = 0;
+  let angle = 0;
+  for (const seg of feature.segments) {
+    if (seg.kind !== 'range') continue;
+    const start = layout.angleOf(seg.start);
+    const end = layout.angleOf(seg.end);
+    // The visible window may straddle the origin at any rotation.
+    for (let k = Math.ceil((start - max) / turn); min + k * turn < end; k++) {
+      const a = Math.max(start - k * turn, min);
+      const b = Math.min(end - k * turn, max);
+      const width = radius * (Math.cos(b) - Math.cos(a));
+      if (width > widest) {
+        widest = width;
+        angle = -Math.acos((Math.cos(a) + Math.cos(b)) / 2);
+      }
+    }
+  }
+  return widest > 0 ? { angle, width: widest } : null;
 }
 
 const CUT_PREFIX = 'cut:';
@@ -1092,6 +1120,24 @@ function drawLabels(
   const obstacles = ticks.map((t) =>
     labelBox(t.x, t.y, ctx.measureText(t.text).width, m.lineHeight, t.align),
   );
+  const titleY = detailTitleY(layout, m.fontSize);
+  if (p.showCentre !== false && titleY !== null) {
+    ctx.font = p.titleFont;
+    const nameWidth = ctx.measureText(doc.name).width;
+    ctx.font = p.sansFont;
+    const ends = doc.topology === 'linear' && doc.ends !== null ? describeEnds(doc.ends) : '';
+    const width = Math.max(
+      nameWidth,
+      ctx.measureText(`${doc.length.toLocaleString()} bp`).width,
+      ctx.measureText(ends).width,
+    );
+    obstacles.push({
+      left: (p.width - width) / 2 - 4,
+      right: (p.width + width) / 2 + 4,
+      top: titleY - 9 - fontSizeOf(p.titleFont) / 2,
+      bottom: titleY + 9 + m.fontSize / 2 + (ends === '' ? 0 : m.fontSize * 1.4),
+    });
+  }
 
   const inputs: LabelInput[] = [];
   let unfit = 0;
@@ -1128,10 +1174,32 @@ function drawLabels(
 
   const labelled = featuresToLabel(visible, doc.length);
   const angleOf = new Map<string, number>();
+  const inline = new Map<string, { feature: Feature; x: number; y: number; box: LabelBox }>();
   for (const f of labelled) {
-    const angle = featureMidAngle(f, layout, doc.length);
+    const r = layout.laneRadius(p.lanes.laneOf.get(f.id) ?? 0);
+    const span = layout.showsTopArc && r > 0 ? topArcFeatureSpan(f, layout, r) : null;
+    const angle = span?.angle ?? featureMidAngle(f, layout, doc.length);
     if (angle === null) continue;
     angleOf.set(f.id, angle);
+    if (span !== null && f.name !== '') {
+      const width = ctx.measureText(f.name).width;
+      const x = layout.cx + r * Math.cos(angle);
+      const y = layout.cy + r * Math.sin(angle);
+      const box = labelBox(x, y, width, m.fontSize, 'center');
+      // Keep horizontal type inside the band's two edges, even where the
+      // arc slopes towards a side. Other features retain their leader.
+      const thickness = (layout.ringWidth - 4) * thicknessFraction(f);
+      if (
+        width + thickness + 4 <= span.width &&
+        m.fontSize + width * Math.abs(Math.cos(angle)) <= thickness &&
+        box.top >= EDGE_INSET &&
+        box.bottom <= p.height - EDGE_INSET
+      ) {
+        inline.set(f.id, { feature: f, x, y, box });
+        obstacles.push(box);
+        continue;
+      }
+    }
     add(f.id, f.name, angle, RANK_FEATURE + Math.min(featureLength(f), 1e6));
   }
 
@@ -1176,7 +1244,9 @@ function drawLabels(
   const byId = new Map(visible.map((f) => [f.id, f] as const));
   const hoveredFeature = p.hoveredFeatureId === null ? undefined : byId.get(p.hoveredFeatureId);
   const hoveredAngle =
-    hoveredFeature === undefined ? null : featureMidAngle(hoveredFeature, layout, doc.length);
+    hoveredFeature === undefined
+      ? null
+      : (angleOf.get(hoveredFeature.id) ?? featureMidAngle(hoveredFeature, layout, doc.length));
   /**
    * The label that speaks for whatever the pointer is on. `featuresToLabel`
    * collapses features that share a name into one label, so the feature
@@ -1310,7 +1380,7 @@ function drawLabels(
 
   // Whatever the pointer is on says its name even when the ring had no room
   // for it, with a leader of its own back to the thing it names.
-  if (hovered === null) {
+  if (hovered === null && (hoveredLabelId === null || !inline.has(hoveredLabelId))) {
     if (hoveredFeature !== undefined && hoveredFeature.name !== '' && hoveredAngle !== null) {
       const start = lanePoint(hoveredFeature, hoveredAngle);
       drawFloatingLabel(ctx, p, m, hoveredFeature.name, hoveredAngle, theme.ink, start);
@@ -1335,6 +1405,12 @@ function drawLabels(
       ? { kind: 'cut', position: Number(label.id.slice(CUT_PREFIX.length)) }
       : { kind: 'feature', featureId: label.id },
   }));
+  for (const [featureId, label] of inline) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = contrastingText(featureColor(label.feature));
+    ctx.fillText(label.feature.name, label.x, label.y);
+    drawn.push({ box: label.box, target: { kind: 'feature', featureId } });
+  }
   const hiddenNames = [...unfitIds, ...dropped.map((d) => d.id)].map(
     (id) => fullText.get(id) ?? id,
   );
@@ -1371,9 +1447,17 @@ function drawDroppedCount(
   };
 }
 
+function detailTitleY(layout: CircularLayout, fontSize: number): number | null {
+  return layout.showsTopArc && layout.arcTop >= 6 * fontSize ? layout.arcTop / 2 : null;
+}
+
 function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   const { layout, theme, doc } = p;
-  if (!layout.isOnCanvas(layout.cx, layout.cy, 40)) return;
+  const titleY = detailTitleY(layout, fontSizeOf(p.sansFont));
+  const detail = titleY !== null;
+  if (!detail && !layout.isOnCanvas(layout.cx, layout.cy, 0)) return;
+  const x = detail ? p.width / 2 : layout.cx;
+  const y = titleY ?? layout.cy;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = theme.ink;
@@ -1385,7 +1469,7 @@ function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   // The GC ring takes the room just inside the lanes; the name goes inside it.
   const gcBand = p.gc === null || p.gc === undefined ? null : gcRingBounds(layout);
   const innerRadius = gcBand === null ? lanesInner : gcBand.inner;
-  const maxWidth = Math.max(40, innerRadius * 1.8);
+  const maxWidth = detail ? p.width - 2 * EDGE_INSET : Math.max(40, innerRadius * 1.8);
   // The room inside the lanes is what it is. A name wider than it is set
   // smaller, down to a floor, and past that it is left out: the toolbar has
   // the name, and "SYN…" says nothing it does not. Never handed to `fillText`
@@ -1396,7 +1480,7 @@ function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   const title = fitTitle(ctx, p.titleFont, doc.name, maxWidth);
   if (title !== null) {
     ctx.font = title;
-    ctx.fillText(doc.name, layout.cx, layout.cy - 9);
+    ctx.fillText(doc.name, x, y - 9);
   }
   ctx.font = p.sansFont;
   ctx.fillStyle = theme.inkMuted;
@@ -1404,18 +1488,18 @@ function drawCentre(ctx: DrawingContext, p: CircularRenderParams): void {
   // that does not fit, and nothing when neither does.
   const bare = `${doc.length.toLocaleString()} bp`;
   const length = `${bare} ${doc.topology}`;
-  const lengthY = title === null ? layout.cy : layout.cy + 9;
-  if (ctx.measureText(length).width <= maxWidth) {
-    ctx.fillText(length, layout.cx, lengthY);
+  const lengthY = title === null ? y : y + 9;
+  if (!detail && ctx.measureText(length).width <= maxWidth) {
+    ctx.fillText(length, x, lengthY);
   } else if (ctx.measureText(bare).width <= maxWidth) {
-    ctx.fillText(bare, layout.cx, lengthY);
+    ctx.fillText(bare, x, lengthY);
   }
   // A linear molecule's ends under its length, left end first, in the words
   // the toolbar uses. Whole or not at all, like the title.
   if (doc.topology === 'linear' && doc.ends !== null) {
     const ends = describeEnds(doc.ends);
     if (ctx.measureText(ends).width <= maxWidth) {
-      ctx.fillText(ends, layout.cx, lengthY + fontSizeOf(p.sansFont) * 1.4);
+      ctx.fillText(ends, x, lengthY + fontSizeOf(p.sansFont) * 1.4);
     }
   }
 }

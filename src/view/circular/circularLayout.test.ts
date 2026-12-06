@@ -40,6 +40,29 @@ describe('CircularLayout', () => {
     expect(layout.hitTest(0, 0)).toEqual({ kind: 'none' });
   });
 
+  it.each(['circular', 'linear'] as const)(
+    'rotates %s positions and their hit targets together',
+    (topology) => {
+      const rotated = new CircularLayout(1000, topology, {
+        ...opts,
+        viewport: { zoom: 1, panX: 0, panY: 0, rotation: Math.PI / 2 },
+      });
+      expect(rotated.angleOf(0)).toBeCloseTo(rotated.gap / 2);
+      for (const p of [0, 250, 719, 999]) {
+        const pt = rotated.pointAt(p + 0.5, rotated.laneRadius(0));
+        expect(rotated.hitTest(pt.x, pt.y)).toEqual({ kind: 'lane', lane: 0, position: p });
+        expect(rotated.positionOf(rotated.angleOf(p))).toBe(p);
+      }
+      expect(rotated.inGap(0)).toBe(topology === 'linear');
+      if (topology === 'linear') {
+        for (const p of [0, rotated.seqLength]) {
+          const { x, y } = rotated.pointAt(p, rotated.radius);
+          expect(rotated.hitTest(x, y)).toEqual({ kind: 'backbone', position: p });
+        }
+      }
+    },
+  );
+
   it('scales the radius and shifts the centre with a viewport', () => {
     const zoomed = new CircularLayout(1000, 'circular', {
       ...opts,

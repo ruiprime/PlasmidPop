@@ -117,15 +117,17 @@ describe('DiffMap explore (#80)', () => {
     expect(last().hoveredFeatureId).toBe('f1');
   });
 
-  it('zooms with the buttons and the wheel, pans a zoomed map, and fits it again', () => {
+  it('zooms with a button, rotates at that scale with the wheel, pans, and fits again', () => {
     const canvas = setup();
     const fit = screen.getByRole('button', { name: 'Show the whole map' });
     expect(fit).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(last().layout.zoom).toBeCloseTo(1.6);
     expect(screen.getByText('1.6×')).toBeInTheDocument();
+    const originalPoint = last().layout.pointAt(0, last().layout.radius);
     fireEvent.wheel(canvas, { deltaY: -100, clientX: SIZE / 2, clientY: SIZE / 2 });
-    expect(last().layout.zoom).toBeGreaterThan(1.6);
+    expect(last().layout.zoom).toBeCloseTo(1.6);
+    expect(last().layout.pointAt(0, last().layout.radius)).not.toEqual(originalPoint);
     const before = last().layout.viewport;
     fireEvent.pointerDown(canvas, CENTRE);
     fireEvent.pointerMove(canvas, { ...CENTRE, clientX: CENTRE.clientX + 40 });
@@ -136,11 +138,26 @@ describe('DiffMap explore (#80)', () => {
     expect(fit).toBeDisabled();
   });
 
-  it('fits a double-clicked feature, and zooms about any other point', () => {
+  it('keeps the top arc inside the canvas at maximum toolbar zoom', () => {
+    setup();
+    const zoom = screen.getByRole<HTMLInputElement>('slider', { name: 'Zoom level' });
+    fireEvent.change(zoom, { target: { value: zoom.max } });
+    const { cx, cy, radius, height, width } = last().layout;
+    expect(cy).toBeGreaterThan(height);
+    expect(cx).toBeCloseTo(width / 2);
+    expect(cy - radius).toBeGreaterThan(0);
+    expect(cy - radius).toBeLessThan(height);
+  });
+
+  it('fits a double-clicked feature on the upper arc and steps in on empty space', () => {
     const canvas = setup();
     fireEvent.doubleClick(canvas, ON_FEATURE);
     const fitted = last().layout.zoom;
     expect(fitted).toBeGreaterThan(1.6);
+    const detail = last().layout;
+    const midpoint = detail.pointAt(500, detail.radius);
+    expect(midpoint.x).toBeCloseTo(SIZE / 2);
+    expect(midpoint.y).toBeCloseTo(detail.cy - detail.radius);
     fireEvent.click(screen.getByRole('button', { name: 'Show the whole map' }));
     fireEvent.doubleClick(canvas, CENTRE);
     expect(last().layout.zoom).toBeCloseTo(1.6);
@@ -148,12 +165,14 @@ describe('DiffMap explore (#80)', () => {
 
   it('stays still without explore, as the save review has it', () => {
     const canvas = setup(false);
-    expect(screen.queryByRole('toolbar', { name: 'Map zoom' })).toBeNull();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    const originalPoint = last().layout.pointAt(0, last().layout.radius);
     act(() => {
       fireEvent.pointerMove(canvas, ON_FEATURE);
       fireEvent.wheel(canvas, { deltaY: -100 });
     });
     expect(last().hoveredFeatureId).toBeNull();
     expect(last().layout.zoom).toBe(1);
+    expect(last().layout.pointAt(0, last().layout.radius)).toEqual(originalPoint);
   });
 });

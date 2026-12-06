@@ -2,7 +2,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,12 +18,15 @@ import {
   cutSiteAt,
   featureAtLane,
   fitRange,
+  focusArc,
   ghostFeatures,
   lanesWithGhosts,
   panBy,
   renderCircularMap,
+  rotateMap,
   sameChange,
   zoomAround,
+  zoomToArc,
 } from '@/view/circular';
 import { NO_LANES, assignLanes } from '@/view/linear';
 import { NO_OVERLAY } from '@/view/overlay';
@@ -32,6 +34,7 @@ import { drawableFeatures } from '@/view/visibleFeatures';
 
 import { readCircularTheme } from './circularTheme';
 import { MAP_ZOOM_STEP, MapZoomControls } from './MapZoomControls';
+import { useMapWheelRotation } from './useMapWheelRotation';
 
 /** Square side of the map in the review, wide enough for the label ring. */
 const SIZE = 380;
@@ -61,8 +64,8 @@ interface Props {
   readonly pointed?: ChangeTarget | null;
   /**
    * Whether the map can be looked at closely (#80): a hovered feature or
-   * cut site gets its label back, as on the editor's map, and the wheel,
-   * a pinch, a drag and the +/− buttons zoom and pan. There is still
+   * cut site gets its label back, and scrolling rotates the ring. It shares
+   * the editor's zoom, rotation and pan controls. There is still
    * nothing to select: the Bench's product is not a document yet.
    */
   readonly explore?: boolean;
@@ -156,12 +159,6 @@ export function DiffMap({
     return { lanes, layout };
   }, [doc, diff, size, viewport]);
 
-  // The wheel listener is bound outside React, and reads the latest layout.
-  const layoutRef = useRef(drawing.layout);
-  useLayoutEffect(() => {
-    layoutRef.current = drawing.layout;
-  }, [drawing.layout]);
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
@@ -194,33 +191,15 @@ export function DiffMap({
     drawnLabels.current = labels;
   }, [doc, diff, cutSites, drawing, size, hovered, pointed, hover]);
 
-  // Mouse wheel and trackpad pinch (ctrl+wheel) zoom about the cursor, as on
-  // the editor's map. React's onWheel is passive, so the listener is bound
-  // by hand to be allowed to keep the column from scrolling.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (canvas === null || !explore) return;
-    const onWheel = (e: WheelEvent): void => {
-      e.preventDefault();
-      const rect = canvas.getBoundingClientRect();
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
-      const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002));
-      const layout = layoutRef.current;
-      setViewport(
-        zoomAround(
-          layout.viewport,
-          layout.bounds,
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-          factor,
-        ),
-      );
-    };
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener('wheel', onWheel);
-    };
-  }, [explore]);
+  useMapWheelRotation(
+    canvasRef,
+    drawing.layout.radius,
+    (angle) => {
+      setViewport((current) => rotateMap(current, (current.rotation ?? 0) + angle));
+      setHover(NO_HOVER);
+    },
+    explore,
+  );
 
   const point = (
     e: ReactPointerEvent<HTMLCanvasElement> | ReactMouseEvent<HTMLCanvasElement>,
@@ -263,11 +242,6 @@ export function DiffMap({
 
   const setHoverIfNew = (next: Hover): void => {
     setHover((prev) => (prev.featureId === next.featureId && prev.cut === next.cut ? prev : next));
-  };
-
-  const zoomBy = (factor: number, x = size / 2, y = size / 2): void => {
-    const { layout } = drawing;
-    setViewport(zoomAround(layout.viewport, layout.bounds, x, y, factor));
   };
 
   const exploreDown = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -346,7 +320,14 @@ export function DiffMap({
       setViewport(fitRange(drawing.layout.bounds, extent.start, extent.end, doc.length, pad));
       return;
     }
-    zoomBy(MAP_ZOOM_STEP, pt.x, pt.y);
+    const { layout } = drawing;
+    const hit = layout.hitTest(pt.x, pt.y);
+    const zoom = layout.zoom * MAP_ZOOM_STEP;
+    setViewport(
+      hit.kind === 'backbone'
+        ? focusArc(layout.bounds, hit.position, doc.length, zoom)
+        : zoomToArc(layout.viewport, layout.bounds, zoom),
+    );
   };
 
   const pickMove = (e: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -398,17 +379,23 @@ export function DiffMap({
   if (!explore) return canvas;
   return (
     <div className="diff-map--explore" style={{ width: size }}>
-      {canvas}
       <MapZoomControls
         zoom={layout.zoom}
         maxZoom={layout.maxZoom}
         onZoomBy={(factor) => {
-          zoomBy(factor);
+          setViewport(zoomToArc(layout.viewport, layout.bounds, layout.zoom * factor));
+        }}
+        rotation={{
+          radians: layout.viewport.rotation ?? 0,
+          onChange: (angle) => {
+            setViewport(rotateMap(layout.viewport, angle));
+          },
         }}
         onFit={() => {
-          setViewport(FIT_VIEWPORT);
+          setViewport(rotateMap(FIT_VIEWPORT, layout.viewport.rotation ?? 0));
         }}
       />
+      {canvas}
     </div>
   );
 }
