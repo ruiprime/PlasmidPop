@@ -298,6 +298,13 @@ describe('bilingual static help', () => {
     for (const { path, content } of localized) {
       const english = path.replace('/zh-CN/', '/');
       expect(content).toContain('<html lang="zh-CN">');
+      // Each exercise keeps its English deep link and reading order in translation.
+      // The two indexes organize links and downloads, rather than exercise steps.
+      if (/^tutorials\/zh-CN\/(?!sample-files\/)[^/]+\/index\.html$/.test(path)) {
+        const sections = (html: string) =>
+          Array.from(html.matchAll(/<(h[23]) id="([^"]+)"/g), (match) => match[0]);
+        expect(sections(content), path).toEqual(sections(published.get(english) ?? ''));
+      }
       const other = (body: string, from: string, lang: string) => {
         const href = new RegExp(`hreflang="${lang}" href="([^"]+)"`).exec(body)?.[1];
         expect(href, from).toBeDefined();

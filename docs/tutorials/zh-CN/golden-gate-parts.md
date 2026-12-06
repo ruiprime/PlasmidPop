@@ -1,19 +1,53 @@
-# Golden Gate 多片段示例
+# Golden Gate 多片段示例与警告
 
-下载目标载体 [pGG-Destination.gb](../files/pGG-Destination.gb) 和四个元件文档：[GG-prom.gb](../files/GG-prom.gb)、[GG-cds.gb](../files/GG-cds.gb)、[GG-tag.gb](../files/GG-tag.gb)、[GG-term.gb](../files/GG-term.gb)。打开 **文件 → 工作台 → Golden Gate**，查看“参与 Golden Gate 组装的文档”清单。顶部文档标签的排列顺序与软件推断出的组装顺序可能不同。
+预计用时 **30 分钟**。第一个练习阅读四个来源元件形成的 **3,118 bp** 环状预览。第二个练习区分三种警告或错误。第三个练习对照带 NCBI 人胰岛素注释的 **2,848 bp** 环状结果。请先读 [Golden Gate 单片段示例](golden-gate.md)。
 
-## 阅读四片段预览
+正常示例包括目标载体 [pGG-Destination.gb](../files/pGG-Destination.gb)，以及四份元件文档 [GG-prom.gb](../files/GG-prom.gb)、[GG-cds.gb](../files/GG-cds.gb)、[GG-tag.gb](../files/GG-tag.gb) 和 [GG-term.gb](../files/GG-term.gb)。错误示例的下载链接在练习 2 中。
 
-1. 对照来源列表里的 `pGG-Destination`、`GG-prom`、`GG-cds`、`GG-tag` 和 `GG-term`，找到代表启动子、编码区、标签和终止子的四个文档。
-2. 从 **组装顺序** 的载体起始处沿接头依次阅读。展开 **已排除**，查看未纳入最终产物的片段和原因。被排除的片段并不等于整个组装失败。
-3. 在 **产物预览** 核对 **3,118 bp、环状**。打开产物后用元件列表定位编码区与标签；检查酶切区域提供预期产物与对照文档的预测条带。
+## 练习 1/3　读取四片段组装结果 {#exercise-1-of-3-four-parts-in-one-tube}
 
-## 区分三种报告
+1. 在「文件」菜单打开示例，留意标签页的先后顺序。示例刻意将标签、启动子、终止子、目标载体、编码区的文档打乱排列。
+2. 打开「文件 → 工作台 → Golden Gate」。在「参与 Golden Gate 组装的文档」中核对来源名称和勾选项。顶部的文档标签显示当前有哪些文件，面板中的勾选项显示这次报告引用了哪些文件。
+3. 从「组装顺序」中找到目标载体，然后沿圆周阅读 `GG-Part1-Promoter`、`GG-Part2-CDS`、`GG-Part3-Tag`、`GG-Part4-Terminator`。本例未出现「已翻转」。起始行可能因文档顺序而异，在环上回到同一个起点即可比较两个结果。
+4. 展开「已排除 9 个片段」。其中一行是目标载体中 **321 bp** 的 dropout，其余是四个元件各自两侧的短片段。展开每行的说明可看到片段来自哪份文档以及为何未进入产物。
+5. 在预览下方展开「酶切验证」，将预期产物泳道与空载体对照并排阅读。内置酶库的 AseI 行显示 **2,583 + 535 bp**，DraI 行显示 **1,953 + 1,165 bp**，对应的空载体泳道都是一条 **2,647 bp** 带。请同时核对泳道标题与条带。
+6. 阅读「产物」并查看图谱。此例为 **3,118 bp、环状**，没有突出端警告。打开产物后，在「元件」中分别定位启动子、`synthCDS`、`synthTag` 和终止子。列表包含 `KanR`、`ori`，原来的 `lacZ-dropout` 已离开产物。
+7. 在产物的「酶切分析」中查看 BsaI。该酶处于勾选状态，但位点数为零。若查看翻译，读框从编码区延伸至标签，末端的星号代表终止。
 
-| 对照文件                                                                                             | 在面板上看什么                                         |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [GG-broken-internal-BsaI.gb](../files/GG-broken-internal-BsaI.gb)                                    | 消息指出片段内部仍有识别位点，完整的产物无法生成。     |
-| [GG-broken-duplicate-overhang.gb](../files/GG-broken-duplicate-overhang.gb)                          | 多个片段共用同一突出端，系统提示顺序不唯一。           |
-| [GG-warn-tag.gb](../files/GG-warn-tag.gb) 与 [GG-warn-terminator.gb](../files/GG-warn-terminator.gb) | 仍会出现 3,118 bp 的预期产物，同时提示其他可能的配对。 |
+- [ ] 产物长度为 **3,118 bp**，四种元件顺序正确。
+- [ ] 能在「已排除」列表中找到 dropout，并用酶切验证的两条产物带与一条空载体带核对预览。
 
-每次查看一个对照时检查来源勾选，以免同时纳入原文件和替代文件。相关页面有[单片段示例](golden-gate.md)、[模块化克隆](modular.md)和[模拟克隆指南](../../guide/zh-CN/12-cloning.md)。
+## 练习 2/3　比较三种警告与错误 {#exercise-2-of-3-seeing-the-warnings}
+
+每种对照对应一份独立报告。在查看提示前，先核对来源名称，特别留意原文件与替代文件是否同时出现在列表中。
+
+### 元件内部存在 BsaI 位点 {#an-internal-bsai-site}
+
+打开[内部位点示例](../files/GG-broken-internal-BsaI.gb)，对照面板中的红色报告。消息点名编码片段，并说明 **5 个片段中有 2 个未连接到**。此时没有可打开的完整产物，「组装」不可用。「已排除」列表描述具体片段，此处的红色报告描述整个组装结果。
+
+### 重复的突出端 {#a-duplicate-overhang}
+
+查看[重复突出端示例](../files/GG-broken-duplicate-overhang.gb)。错误文字会点名 `GG-Broken-Tag-DuplicateOverhang`，指出其后找不到可接续的片段。将文档名与前一个示例的报错位置比较，两者都无法给出唯一的完整组合，但受影响的来源不同。
+
+### 仍会显示产物的相似末端警告 {#a-near-miss-warning-that-still-assembles}
+
+查看[警告标签](../files/GG-warn-tag.gb)和[警告终止子](../files/GG-warn-terminator.gb)对应的报告。面板仍显示 **3,118 bp** 的环状产物和可用的「组装」按钮，同时说明有两个末端相差一个碱基，可能出现其他配对。图上的产物是预期方案，警告解释了模型额外识别到的歧义。
+
+- [ ] 能根据消息、产物行及按钮状态区分两个失败案例和一个带警告的成功预览。
+
+## 练习 3/3　使用 NCBI 人胰岛素记录的结果 {#exercise-3-of-3-four-parts-with-a-gene-from-ncbi-human-insulin-ins}
+
+1. 查看公共记录 `NM_000207` 的元件列表。CDS 注释为 `insulin preproprotein`，包含终止密码子。将其与练习 1 的 `GG-cds` 文档区分开，前者是来源记录，后者是合成示例。
+2. 在报告里分别核对来源 CDS、PCR、保留片段和产物四个字段。这次的摘要列出 **361 bp** 的 PCR 产物和 **335 bp** 的片段，其中编码部分为 **330 bp**。设计页有一条描述退火区 GC 含量的琥珀色提示。
+3. 在产物 `pGG-Destination-insulin preproprotein` 的图谱中核对 **2,848 bp、环状**。打开「元件」，沿图谱从 `synthetic promoter` 读到 `INS`、`synthTag`、`synthetic terminator`。来自 INS 的肽链注释仍能点选。
+4. 切到序列视图并查看翻译，核对从 INS 延伸到连接段和末端标签的读框。与单片段教程的路径 B 对照，两例中 INS 的下游元件不同，产物总长也不同。
+5. 到产物自己的「酶切分析」查看 BsaI 行。文件名、元件名与模拟来源有关，所以从报告回到工作台时请按完整名称识别源文件。
+
+- [ ] 合成四片段示例为 **3,118 bp**，人胰岛素示例为 **2,848 bp**。
+- [ ] 在胰岛素示例中，`INS` 位于启动子和标签之间。
+
+## 原理与延伸阅读 {#how-it-works}
+
+IIS 型限制酶的识别位点和切口分处不同位置。本例四个来源文档的侧翼以及目标载体的 dropout 进入「已排除」清单，保留的片段进入「组装顺序」。因此源文件里有 BsaI 位点，最终图谱上却可能没有。各个摘要数字应与所属的片段或产物一起比较。
+
+继续阅读[模块化克隆](modular.md)、[模拟克隆与工作台](../../guide/zh-CN/12-cloning.md)，或回到[教程目录](README.md)。
